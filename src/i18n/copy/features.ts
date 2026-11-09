@@ -10,6 +10,10 @@ export const featureCopy = {
   "At rest": { "zh": "待机", "ja": "待機" },
   "Listening": { "zh": "倾听", "ja": "聞いています" },
   "Task failed": { "zh": "任务失败", "ja": "タスク失敗" },
+  "Agent installation is in progress. Retry after it finishes.": {
+    "zh": "Agent 正在安装，请在安装完成后重试。",
+    "ja": "Agent のインストールが進行中です。完了後に再試行してください。"
+  },
   "Disconnected": { "zh": "连接中断", "ja": "接続切断" },
   "Sleeping": { "zh": "休息", "ja": "休憩" },
   "Manage members": { "zh": "管理成员", "ja": "メンバー管理" },
@@ -1307,6 +1311,8 @@ export function isGroupRosterTitle(title: string, names: readonly string[]): boo
 /** Localize known application errors; retain unknown service diagnostics verbatim. */
 export function featureError(locale: AppLocale, error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  const key = Object.hasOwn(featureCopy, message) ? message : Object.entries(featureCopy).find(([, text]) => text.zh === message)?.[0];
+  const key = message === "installer_busy"
+    ? "Agent installation is in progress. Retry after it finishes."
+    : Object.hasOwn(featureCopy, message) ? message : Object.entries(featureCopy).find(([, text]) => text.zh === message)?.[0];
   return key ? featureText(locale, key as keyof typeof featureCopy) : message;
 }
