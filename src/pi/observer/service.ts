@@ -30,10 +30,12 @@ export function createObserverService(options: {
   conversations(): ConversationProjection[]; logs?(): ObserverLogRecord[]; routines?(): ObserverRoutineStats[]; config?(): Record<string, unknown>; usage?(): Record<string, unknown>;
   followUpSources?(): FollowUpSource[] | Promise<FollowUpSource[]>;
   submitLesson(finding: Finding, botId: string, harness: string): void;
-  repo?(): RepoSnapshot | Promise<RepoSnapshot>; now?(): number; idleMs?: number;
+  repo?(): RepoSnapshot | Promise<RepoSnapshot>; now?(): number; idleMs?: number; hostMaintenance?(): boolean;
   explain?: typeof explainObserverFacts; diagnose?: (input: ObserverDiagnosticInput) => Promise<ObserverAnalysis>;
 }) {
   const store = options.store, now = options.now ?? Date.now;
+  const maintenanceRetryMs = 1000;
+  const assertNoMaintenance = () => { if (options.hostMaintenance?.()) throw new ObserverError("installer_busy", 409); };
   let active: Active | undefined, timer: ReturnType<typeof setTimeout> | undefined, disposed = false, foreground = 0, quietUntil = now();
   const pendingAuthorizations = new Set<{ authorizedVia: string; revoked: boolean }>();
   const prepareAuthorization = (authorization: ControlAuthorization, check?: () => void) => {
@@ -71,15 +73,23 @@ export function createObserverService(options: {
     if (timer || disposed || active || foreground || !queued.size) return;
     let settings; try { settings = store.settings(); } catch { return; }
     if (!settings.enabled || !settings.background) return;
-    timer = setTimeout(() => { timer = undefined; void background(); }, Math.max(1, quietUntil - now())); timer.unref();
+    const delay = options.hostMaintenance?.() ? maintenanceRetryMs : Math.max(1, quietUntil - now());
+    timer = setTimeout(() => { timer = undefined; void background(); }, delay); timer.unref();
   };
   const background = async () => {
     try {
       if (disposed || foreground || active || now() < quietUntil) { schedule(); return; }
+      if (options.hostMaintenance?.()) { schedule(); return; }
       const settings = store.settings(); if (!settings.enabled || !settings.background || !queued.size) return;
       const batch = [...queued].slice(0, Math.min(settings.budget.maxQueries, 20));
       for (const [key] of batch) queued.delete(key);
-      const started = await begin({ level: "L1", requestedBy: "background", authorizedVia: `settings:${settings.revision}:${settings.authorizedVia ?? "unknown"}`, sourceIds: batch.map(([key]) => key) });
+      let started: Active;
+      try {
+        started = await begin({ level: "L1", requestedBy: "background", authorizedVia: `settings:${settings.revision}:${settings.authorizedVia ?? "unknown"}`, sourceIds: batch.map(([key]) => key) });
+      } catch (error) {
+        if (error instanceof ObserverError && error.code === "installer_busy") for (const [key, value] of batch) if (!queued.has(key)) queued.set(key, value);
+        throw error;
+      }
       await started.done;
       const result = store.getRun(started.run.id);
       if (result && ["success", "no_findings"].includes(result.status)) for (const [key, value] of batch) store.markHandled(key, value);
@@ -118,9 +128,11 @@ export function createObserverService(options: {
     const model = options.resolveModel(settings.model.provider, settings.model.model);
     if (model.configRevision !== settings.model.configRevision) throw new ObserverError("observer_model_changed", 409);
     if (input.requestedBy === "background" && foreground) throw new ObserverError("observer_foreground_active", 409);
+    assertNoMaintenance();
     const { snapshot, conversations } = await refresh();
     if (disposed || active) throw new ObserverError("observer_busy", 409);
     if (input.requestedBy === "background" && foreground) throw new ObserverError("observer_foreground_active", 409);
+    assertNoMaintenance();
     input.assertAuthorized?.();
     const sources = conversations.filter(conversation => !input.sourceIds || input.sourceIds.includes(conversation.source.conversationId)).map(conversation => conversation.source);
     const run = store.reserveRun({ ...input, sourceScope: sources, repo: snapshot, instructionVersion: OBSERVER_INSTRUCTION_VERSION });

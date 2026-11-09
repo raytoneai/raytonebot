@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anthropicBaseUrlForProvider } from "./harnessCatalog.ts";
+import { AGENT_HARNESSES, anthropicBaseUrlForProvider, isAgentHarnessId } from "./harnessCatalog.ts";
+
+test("engine identity validation follows the shared catalog and rejects unregistered values", () => {
+  assert.equal(new Set(AGENT_HARNESSES.map(engine => engine.id)).size, AGENT_HARNESSES.length);
+  for (const engine of AGENT_HARNESSES) assert.equal(isAgentHarnessId(engine.id), true);
+  for (const value of [undefined, null, {}, "", "unregistered-engine", "__proto__"]) assert.equal(isAgentHarnessId(value), false);
+});
 
 test("Anthropic routing preserves custom endpoints and only translates official DeepSeek URLs", () => {
   const provider = { id: "deepseek", protocol: "openai-compatible", baseUrl: "https://api.deepseek.com/v1" };

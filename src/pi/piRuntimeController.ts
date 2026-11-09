@@ -119,8 +119,8 @@ export type PiRuntimeController = {
   usage(): UsageState;
   /** Permission mode a turn gets when its client does not choose one (IM channels). */
   readonly defaultPermissionMode: PiPermissionMode;
-  health(): { status: "ok"; activeRuns: number; maxConcurrentRuns: number; uptimeSeconds: number; busy: boolean; lastRunAgoMs?: number };
-  state(conversationId?: string): Promise<PiRuntimeState>;
+  health(): { status: "ok"; activeRuns: number; activeInstalls?: number; maxConcurrentRuns: number; uptimeSeconds: number; busy: boolean; lastRunAgoMs?: number };
+  state(conversationId?: string, options?: { refreshHarnesses?: boolean }): Promise<PiRuntimeState>;
   configure(input: PiRuntimeConfiguration): Promise<PiRuntimeState>;
   /** `signal` belongs to the caller's stream: aborting it stops this run, and only once the run
    *  holds its slot (a rejected duplicate must not stop the turn already in progress).
@@ -188,6 +188,8 @@ export function createPiRuntimeController(options: {
   vaultDir?: string;
   bridgeFactory?: PiBridgeFactory;
   limits?: RunLimits;
+  /** Exclusive host package installation; all web/IM/routine runs share this gate. */
+  hostMaintenance?: () => boolean;
   /** Connecting an IM channel from chat; the host binds it to its channel manager. */
   channelSetup?: (run: ChannelSetupRun) => Promise<ChannelSetupResult>;
   /** Saving a routine from chat; the host binds it to its routine service. */
@@ -203,6 +205,7 @@ export function createPiRuntimeController(options: {
   artifactVersions?: ArtifactVersionStore;
 }): GroupController {
   const { cwd } = options;
+  const hostMaintenance = options.hostMaintenance;
   const botConfig = options.bots;
   const dataDir = options.dataDir ?? defaultDataDir();
   const store = options.store ?? createConversationStore(dataDir);
@@ -574,16 +577,19 @@ export function createPiRuntimeController(options: {
     sessionKeyProviders: [...providerDefinitions.values()].filter(d => providerKeys.has(providerBinding(d))).map(d => d.id),
   });
 
-  const state = async (conversationId = activeConversationId): Promise<PiRuntimeState> => {
-    const cliHarnesses = await detectCliHarnesses().catch(() => []);
+  const state = async (conversationId = activeConversationId, options: { refreshHarnesses?: boolean } = {}): Promise<PiRuntimeState> => {
+    const cliHarnesses = await detectCliHarnesses({ refresh: options.refreshHarnesses }).catch(() => []);
+    let piIssue: "isolation_not_ready" | "runtime_unavailable" = "isolation_not_ready";
     try {
+      requireAgentIsolation();
+      piIssue = "runtime_unavailable";
       const current = await bridge(conversationId);
       return {
         available: true,
         cwd,
         running: runs.has(normalizeConversationId(conversationId)),
         ...(await current.state()),
-        harnesses: [{ id: "pi", available: true }, ...cliHarnesses],
+        harnesses: [{ id: "pi", available: true, checkedAt: Date.now() }, ...cliHarnesses],
         defaultPermissionMode,
         ...runtimeInfo(),
       };
@@ -594,7 +600,7 @@ export function createPiRuntimeController(options: {
         running: false,
         models: [],
         tools: [],
-        harnesses: [{ id: "pi", available: false, error: errorMessage(error) }, ...cliHarnesses],
+        harnesses: [{ id: "pi", available: false, issue: piIssue, checkedAt: Date.now(), error: errorMessage(error) }, ...cliHarnesses],
         defaultPermissionMode,
         ...runtimeInfo(),
         error: errorMessage(error),
@@ -995,7 +1001,8 @@ export function createPiRuntimeController(options: {
     state,
     defaultPermissionMode,
     health: () => ({ status: "ok", activeRuns: runs.size, maxConcurrentRuns, uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
-      busy: runs.size > 0 || configuring.size > 0 || resets.size > 0,
+      activeInstalls: hostMaintenance?.() ? 1 : 0,
+      busy: runs.size > 0 || configuring.size > 0 || resets.size > 0 || Boolean(hostMaintenance?.()),
       // An age, not a timestamp: the keeper's clock and the sandbox's need not agree.
       lastRunAgoMs: lastRunTouchedAt === undefined ? undefined : Math.max(0, Date.now() - lastRunTouchedAt) }),
     async configure(input) {
@@ -1037,6 +1044,7 @@ export function createPiRuntimeController(options: {
       input = { ...input, requestId: input.requestId ?? `run_${randomUUID()}` };
       for (;;) {
         disposed.signal.throwIfAborted();
+        if (hostMaintenance?.()) throw new ConversationRequestError("Agent installation is in progress. Retry after it finishes.", 409);
         if (runs.has(conversationId)) throw new Error("This conversation already has a run in progress.");
         if (options?.waitForCapacity) options.signal?.throwIfAborted();
         if (!options?.waitForCapacity && runs.size >= maxConcurrentRuns) {

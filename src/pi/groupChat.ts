@@ -105,6 +105,9 @@ export function attachGroupChat(controller: PiRuntimeController, deps: Deps): Gr
     if (disposed) throw new Error("Pi runtime controller is disposed.");
     if (idleWriteActive) throw new ConversationRequestError("A document save is in progress. Wait for it to finish.", 409);
   };
+  const assertNoInstallation = () => {
+    if ((controller.health().activeInstalls ?? 0) > 0) throw new ConversationRequestError("Agent installation is in progress. Retry after it finishes.", 409);
+  };
   const withIdleWrite = async <T>(callback: () => Promise<T>): Promise<T> => {
     if (hostBusy()) throw new ConversationRequestError("Wait for running tasks to finish before saving a document.", 409);
     idleWriteActive = true;
@@ -186,6 +189,7 @@ export function attachGroupChat(controller: PiRuntimeController, deps: Deps): Gr
     for (let reset = resets.get(groupId); reset; reset = resets.get(groupId)) await reset;
     options?.signal?.throwIfAborted();
     assertNoIdleWrite();
+    assertNoInstallation();
     if (active.has(groupId)) throw new Error("This group already has a turn in progress.");
     if (controller.getConversation(groupId)?.activeRunId) throw new Error("This conversation already has a turn in progress.");
     const groupRunId = input.requestId ?? `group_${randomUUID()}`;
@@ -648,6 +652,7 @@ export function attachGroupChat(controller: PiRuntimeController, deps: Deps): Gr
       const { botId: hostId } = resolveBotIdentity(role, input, saved);
       const members = [...new Set([hostId, ...invited.map(bot => bot.id)])];
       if (members.length === 1) return controller.runPrompt(input, onEvent, options);
+      assertNoInstallation();
       setGroupMembers(input.conversationId, members, catalog, hostId);
       return runGroupPrompt({ ...input, members }, onEvent, options, invited.map(bot => bot.id).filter(id => id !== hostId));
     },

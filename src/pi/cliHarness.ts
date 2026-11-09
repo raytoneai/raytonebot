@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 import type { PiWireEvent } from "../harness/adapters/piAdapter.ts";
-import type { AgentHarnessId, AgentHarnessStatus } from "./harnessCatalog.ts";
+import { AGENT_HARNESSES, type AgentHarnessId, type AgentHarnessStatus, type HarnessReadinessIssue } from "./harnessCatalog.ts";
 import { createClaudeStreamTranslator, normalizeClaudeTool, type NormalizedTool } from "./cliStreams.ts";
 import { createCodexAppServer, type CodexPermissionRequest } from "./codexAppServer.ts";
 import { hostToolContent, type HostToolResult, type HostToolSpec, type McpToolkit } from "./mcpServers.ts";
@@ -15,9 +15,9 @@ import { runLimits } from "./hostOperations.ts";
 import { MISSING_NATIVE_SESSION } from "./nativeSession.ts";
 import { userQuestions, type UserAnswers, type UserQuestion } from "../runtime/userInput.ts";
 import { scrubSecretEnv } from "./runtime/childEnv.ts";
-import { agentEnvironment, agentIsolationEnabled, cleanupAgentDirectory, prepareAgentDirectory, spawnAgentProcess } from "./runtime/agentProcess.ts";
+import { agentEnvironment, agentIsolationEnabled, cleanupAgentDirectory, prepareAgentDirectory, requireAgentIsolation, spawnAgentProcess } from "./runtime/agentProcess.ts";
 import { appendRecentStderr, createChildProcessTerminator, RUNTIME_PROCESS_GROUP } from "./runtime/process.ts";
-import { buildClaudeArgs, buildCodexArgs, claudeEnv, claudeSdkServers, cliCommand, dshInstallation, requireDshIsolationOptIn, CLAUDE_HOST_MCP, CODEX_PROVIDER_KEY_ENV } from "./cliHarnessConfig.ts";
+import { buildClaudeArgs, buildCodexArgs, claudeEnv, claudeSdkServers, cliCommand, dshInstallation, requireDshIsolationOptIn, CLI_HARNESS_COMMANDS, CLAUDE_HOST_MCP, CODEX_PROVIDER_KEY_ENV } from "./cliHarnessConfig.ts";
 export { buildClaudeArgs, buildCodexArgs, claudeEnv, cliCommand, CLAUDE_HOST_MCP, CODEX_PROVIDER_KEY_ENV } from "./cliHarnessConfig.ts";
 
 /** Launch Claude Code and Codex CLI for one turn each. Node-only. */
@@ -73,23 +73,41 @@ export type CodexRunOptions = CliRunBase & {
   onPermission(request: CodexPermissionRequest): Promise<true | string>;
 };
 
-let statusCache: { at: number; value: Promise<AgentHarnessStatus[]> } | undefined;
+let statusCache: { at: number; pending: boolean; value: Promise<AgentHarnessStatus[]> } | undefined;
+
+/** Engine-specific requirements supplement the shared bounded CLI probe. */
+const harnessRequirements: Partial<Record<AgentHarnessId, () => Pick<AgentHarnessStatus, "issue" | "error"> | undefined>> = {
+  dsh: () => {
+    try { dshInstallation(); }
+    catch (error) { return { issue: (error as NodeJS.ErrnoException).code === "HARNESS_VERSION_MISMATCH" ? "version_mismatch" : "check_failed", error: error instanceof Error ? error.message : String(error) }; }
+    try { requireDshIsolationOptIn(); }
+    catch (error) { return { issue: "isolation_not_enabled", error: error instanceof Error ? error.message : String(error) }; }
+  },
+};
 
 /** Whether each CLI can launch here. Cached briefly: settings polls it on every open. */
-export function detectCliHarnesses(): Promise<AgentHarnessStatus[]> {
-  if (statusCache && Date.now() - statusCache.at < 60_000) return statusCache.value;
+export function detectCliHarnesses({ refresh = false }: { refresh?: boolean } = {}): Promise<AgentHarnessStatus[]> {
+  if (statusCache && (statusCache.pending || !refresh && Date.now() - statusCache.at < 60_000)) return statusCache.value;
   const probe = (id: Exclude<AgentHarnessId, "pi">) => new Promise<AgentHarnessStatus>((resolve) => {
-    if (id === "dsh") {
-      try { requireDshIsolationOptIn(); dshInstallation(); } catch (error) { resolve({ id, available: false, error: error instanceof Error ? error.message : String(error) }); return; }
-    }
-    execFile(cliCommand(id), ["--version"], { timeout: 8_000 }, (error, stdout) => {
-      if (error) resolve({ id, available: false, error: error.message });
-      else resolve({ id, available: true, version: stdout.trim().split("\n")[0] });
+    const finish = (result: Omit<AgentHarnessStatus, "id" | "checkedAt">) => resolve({ id, ...result, checkedAt: Date.now() });
+    execFile(cliCommand(id), CLI_HARNESS_COMMANDS[id].versionArgs, { timeout: 8_000, maxBuffer: 16 * 1024, env: scrubSecretEnv(process.env) }, (error, stdout) => {
+      if (error) {
+        const issue: HarnessReadinessIssue = error.code === "ENOENT" ? "not_installed" : error.code === "EACCES" ? "not_executable" : "check_failed";
+        finish({ available: false, issue, error: error.message }); return;
+      }
+      const version = stdout.trim().split("\n")[0].replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 160);
+      if (!version) { finish({ available: false, issue: "check_failed", error: "The version command returned no version." }); return; }
+      const requirement = harnessRequirements[id]?.();
+      if (requirement) { finish({ available: false, version, ...requirement }); return; }
+      try { requireAgentIsolation(); }
+      catch (error) { finish({ available: false, version, issue: "isolation_not_ready", error: error instanceof Error ? error.message : String(error) }); return; }
+      finish({ available: true, version });
     });
   });
-  const value = Promise.all([probe("claude-code"), probe("codex"), probe("dsh")]);
-  statusCache = { at: Date.now(), value };
-  return value;
+  const entry = { at: Date.now(), pending: true, value: Promise.all(AGENT_HARNESSES.filter((item): item is typeof item & { id: Exclude<AgentHarnessId, "pi"> } => item.kind === "cli").map(item => probe(item.id))) };
+  statusCache = entry;
+  void entry.value.finally(() => { entry.pending = false; entry.at = Date.now(); });
+  return entry.value;
 }
 
 type JsonLine = Record<string, unknown>;

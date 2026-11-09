@@ -52,6 +52,7 @@ import { createPiRuntimeController, type PiBridgeFactory } from "./piRuntimeCont
 
 import { asRecord, errorMessage, normalizeConversationId } from "./piHostUtils.ts";
 import { approvalDecision, browserInput, channelPatch, permissionMode, stringField } from "./piHttpInput.ts";
+import { createEngineInstallations, EngineInstallError, type EngineInstallBackend } from "./engineInstallations.ts";
 
 export function createPiHttpHost(options: {
   cwd: string;
@@ -75,6 +76,8 @@ export function createPiHttpHost(options: {
   vaultDir?: string;
   /** Host-owned explicit delivery snapshots; tests may inject a temporary store. */
   artifactVersions?: ArtifactVersionStore;
+  /** Host-only test/deployment injection. Never accepts command data from HTTP. */
+  installationBackend?: () => EngineInstallBackend | undefined;
 }) {
   const layout = options.layout ?? resolveWorkspaceLayout({ fallbackCwd: options.cwd });
   const sandboxed = options.sandboxed ?? process.env.RAYTONEBOT_SANDBOX === "1";
@@ -88,6 +91,7 @@ export function createPiHttpHost(options: {
   // Bound below: the setup needs the channel manager, which needs the controller.
   let channelSetup: ReturnType<typeof createChannelSetup> | undefined;
   let routines: RoutineService | undefined;
+  let installations: ReturnType<typeof createEngineInstallations> | undefined;
   const providers = new ProviderStore(join(`${dataDir}.provider-secrets`, "providers.enc"));
   const vault = new VaultStore(join(vaultDir, "logins.enc"));
   const bots = new BotConfigStore(join(dataDir, "bots.json"));
@@ -96,14 +100,15 @@ export function createPiHttpHost(options: {
   const mcp = createMcpService({ dataDir, log: runtimeLogger(dataDir) });
   const memory = createMemoryService({ dataDir, log: runtimeLogger(dataDir) });
   const browser = options.browser === false ? undefined : options.browser ?? createBrowserService({ dataDir, log: runtimeLogger(dataDir) });
-  const controller = createPiRuntimeController({ ...options, observerStore, observerHooks: { foregroundStarted: () => observer?.foregroundStarted(), foregroundIdle: () => observer?.foregroundIdle(), completed: (id, version) => observer?.completed(id, version), beforeReuse: async () => observer?.refreshForReuse() }, layout, store, bots, providers, vault, vaultDir, artifactVersions, channelSetup: (run) => channelSetup!.run(run),
+  const controller = createPiRuntimeController({ ...options, hostMaintenance: () => installations?.busy() ?? false, observerStore, observerHooks: { foregroundStarted: () => observer?.foregroundStarted(), foregroundIdle: () => observer?.foregroundIdle(), completed: (id, version) => observer?.completed(id, version), beforeReuse: async () => observer?.refreshForReuse() }, layout, store, bots, providers, vault, vaultDir, artifactVersions, channelSetup: (run) => channelSetup!.run(run),
     createRoutine: (input) => routines!.create(input), mcpTools: (botId) => mcp.toolkit(botId ? bots.require(botId).mcpServerIds : undefined, serverId => !botId || bots.require(botId).mcpServerIds?.includes(serverId) !== false), memory, skills, browser });
+  installations = createEngineInstallations({ dataDir, backend: options.installationBackend, isBusy: () => controller.health().busy || Boolean(observer?.store.state().runs.some(run => run.status === "running")), check: () => controller.state(undefined, { refreshHarnesses: true }) });
   routines = createRoutineService({ dataDir, bots, runtime: controller, permissionMode: controller.defaultPermissionMode, log: runtimeLogger(dataDir) });
   const stopClock = options.routineClock === false ? undefined : routines.startClock();
   // Starts the enabled channels; the vite plugin creates this host when its server starts.
   const channels = createChannelManager({ bots, runtime: controller, dataDir, defaultPermissionMode: controller.defaultPermissionMode, log: runtimeLogger(dataDir), factories: options.channelFactories });
   channelSetup = createChannelSetup(channels);
-  observer ??= createObserverService({ ...options.observerRuntime, store: observerStore, appRoot: options.appRoot ?? process.cwd(), allowL2: !sandboxed && !process.env.RAYTONEBOT_PUBLIC_ORIGIN, models: () => controller.observerModels(), resolveModel: (provider, model) => controller.observerModel(provider, model), leaseModel: (model, run, usage) => controller.observerModelLease(model, run, usage), conversations: () => controller.observerProjections(), followUpSources: () => controller.observerFollowUpSources(), logs: () => observerLogRecords(dataDir), routines: () => observerRoutineStats(routines!.list()), config: () => ({ models: controller.observerModels(), bots: bots.view().profiles.map(bot => ({ id: bot.id, presetId: bot.presetId, mcpServerIds: bot.mcpServerIds, skillIds: bot.skillIds })), permissionMode: controller.defaultPermissionMode }), usage: () => ({ runs: controller.usage().runs }),
+  observer ??= createObserverService({ ...options.observerRuntime, hostMaintenance: () => installations?.busy() ?? false, store: observerStore, appRoot: options.appRoot ?? process.cwd(), allowL2: !sandboxed && !process.env.RAYTONEBOT_PUBLIC_ORIGIN, models: () => controller.observerModels(), resolveModel: (provider, model) => controller.observerModel(provider, model), leaseModel: (model, run, usage) => controller.observerModelLease(model, run, usage), conversations: () => controller.observerProjections(), followUpSources: () => controller.observerFollowUpSources(), logs: () => observerLogRecords(dataDir), routines: () => observerRoutineStats(routines!.list()), config: () => ({ models: controller.observerModels(), bots: bots.view().profiles.map(bot => ({ id: bot.id, presetId: bot.presetId, mcpServerIds: bot.mcpServerIds, skillIds: bot.skillIds })), permissionMode: controller.defaultPermissionMode }), usage: () => ({ runs: controller.usage().runs }),
     submitLesson(finding, botId, harness) {
       const bot = bots.require(botId); if (harness !== agentHarness(bot.presetId)) throw new ObserverError("observer_lesson_scope_invalid");
       controller.learning.addObserverCandidate({ conversationId: finding.scope[0]?.conversationId ?? `observer:${finding.observerRunId}`, runId: finding.observerRunId, botId, harness, title: finding.title.slice(0, 80), trigger: finding.proposedAction.description.slice(0, 200), lesson: finding.inference.slice(0, 1200), origin: { kind: "observer", findingId: finding.id, findingRevision: finding.revision, source: finding.scope[0], sources: finding.scope, buildHash: finding.buildStamp.manifestHash, readScopeHash: finding.readScopeHash }, evidenceRefs: finding.evidenceRefs.map(ref => ref.id) });
@@ -159,11 +164,21 @@ export function createPiHttpHost(options: {
           return body;
         };
         const needsDeveloper = () => { authorization = controlPlaneAuth.authorize(req, res, true); return authorization; };
+        if (url.pathname === `${PI_API_PREFIX}/agent-installations`) {
+          if (req.method === "GET") sendJson(res, 200, installations!.view());
+          else if (req.method === "POST") {
+            const body = await readAuthorizedJson();
+            if (Object.keys(body).some(key => key !== "engineId" && key !== "requestId")) throw new EngineInstallError("invalid_request");
+            sendJson(res, 202, installations!.start(body.engineId, body.requestId));
+          } else sendJson(res, 405, { error: "Unsupported installation operation." });
+          return true;
+        }
         if (url.pathname === `${PI_API_PREFIX}/observer`) {
           if (req.method === "GET") sendJson(res, 200, await observerService.view());
           else if (req.method === "POST") {
             const body = await readAuthorizedJson();
             if (body.action === "handoff" || body.action === "lesson") bots.require(stringField(body, "botId") ?? "");
+            if (body.action === "analyze" && installations!.busy()) throw new EngineInstallError("installer_busy", 409);
             const result = await observerService.update(body as ObserverAction, authorization!, () => controlPlaneAuth.recheck(req, true, authorization));
             sendJson(res, body.action === "analyze" ? 202 : 200, result);
           } else sendJson(res, 405, { error: "Unsupported Observer operation." });
@@ -343,7 +358,7 @@ export function createPiHttpHost(options: {
           needsDeveloper(); const view = await observerService.view(); sendJson(res, 200, { available: true, running: view.runState.running, provider: view.model?.provider, model: view.model?.model, models: view.models, tools: ["observer_repo_read", "observer_sessions_search", "observer_aggregate_runs"], systemRole: "observer" }); return true;
         }
         if (req.method === "GET" && url.pathname === `${PI_API_PREFIX}/state`) {
-          sendJson(res, 200, await controller.state(url.searchParams.get("conversationId") ?? undefined));
+          sendJson(res, 200, await controller.state(url.searchParams.get("conversationId") ?? undefined, { refreshHarnesses: url.searchParams.get("refreshHarnesses") === "1" }));
           return true;
         }
         if (req.method === "POST" && url.pathname === `${PI_API_PREFIX}/config`) {
@@ -673,6 +688,7 @@ export function createPiHttpHost(options: {
             sendJson(res, 400, { error: "prompt and conversationId are required." });
             return true;
           }
+          if (installations!.busy()) throw new EngineInstallError("installer_busy", 409);
           res.statusCode = 200;
           res.setHeader("content-type", "application/x-ndjson; charset=utf-8");
           res.setHeader("cache-control", "no-store");
@@ -706,6 +722,7 @@ export function createPiHttpHost(options: {
         }
         if (req.method === "POST" && url.pathname === `${PI_API_PREFIX}/prompt`) {
           const body = await readAuthorizedJson();
+          if (installations!.busy()) throw new EngineInstallError("installer_busy", 409);
           if (Array.isArray(body.referencedConversationIds) && body.referencedConversationIds.some(isObserverId)) throw new ObserverError("observer_private_reference", 403);
           if (body.botId === OBSERVER_ID || isObserverId(body.conversationId)) {
             const auth = needsDeveloper();
@@ -772,7 +789,7 @@ export function createPiHttpHost(options: {
         sendJson(res, 404, { error: "Unknown Pi endpoint." });
       } catch (error) {
         if (error instanceof ObserverError) { if (!res.headersSent) sendJson(res, error.status, { error: error.code, code: error.code }); else if (!res.writableEnded) res.end(); return true; }
-        if (error instanceof ControlAuthError) { if (!res.headersSent) sendJson(res, error.status, { error: error.message, code: error.code }); else res.end(); return true; }
+        if (error instanceof ControlAuthError || error instanceof EngineInstallError) { if (!res.headersSent) sendJson(res, error.status, { error: error.message, code: error.code }); else res.end(); return true; }
         if (!res.headersSent) sendJson(res, error instanceof VaultRequestError ? error.statusCode : error instanceof ConversationRequestError || error instanceof VaultError || error instanceof ProviderStoreError || error instanceof BotConfigError || error instanceof WorkspaceFileError || error instanceof ConversationBranchError || error instanceof SearchPageError || error instanceof ArtifactCatalogError || error instanceof ArtifactVersionError ? error.status : errorMessage(error).includes("already active") ? 409 : 500, { error: errorMessage(error) });
         else if (!res.destroyed && !res.writableEnded) res.end();
       }
@@ -784,7 +801,7 @@ export function createPiHttpHost(options: {
       stopObserverAuth();
       controlPlaneAuth.dispose();
       channels.dispose();
-      disposal = Promise.allSettled([observerService.dispose(), controller.dispose(), browser?.stop()]).then(() => {});
+      disposal = Promise.allSettled([installations!.dispose(), observerService.dispose(), controller.dispose(), browser?.stop()]).then(() => {});
       return disposal;
     },
   };

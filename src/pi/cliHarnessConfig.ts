@@ -34,10 +34,15 @@ const CODEX_COMMAND_ENV = [
 /** Tools whose every call goes through RaytoneBot's approval gate. */
 const CLAUDE_ASK_TOOLS = ["Bash", "Edit", "MultiEdit", "Write", "NotebookEdit", "AskUserQuestion"];
 
+/** Host-owned launch/probe entries; callers never supply commands over HTTP. */
+export const CLI_HARNESS_COMMANDS: Record<Exclude<AgentHarnessId, "pi">, { command: string; envVar: string; versionArgs: string[] }> = {
+  "claude-code": { command: "claude", envVar: "RAYTONEBOT_CLAUDE_BIN", versionArgs: ["--version"] },
+  codex: { command: "codex", envVar: "RAYTONEBOT_CODEX_BIN", versionArgs: ["--version"] },
+  dsh: { command: "dsh", envVar: "RAYTONEBOT_DSH_BIN", versionArgs: ["--version"] },
+};
 export function cliCommand(harness: Exclude<AgentHarnessId, "pi">, env: NodeJS.ProcessEnv = process.env): string {
-  if (harness === "claude-code") return env.RAYTONEBOT_CLAUDE_BIN?.trim() || "claude";
-  if (harness === "dsh") return env.RAYTONEBOT_DSH_BIN?.trim() || "dsh";
-  return env.RAYTONEBOT_CODEX_BIN?.trim() || "codex";
+  const entry = CLI_HARNESS_COMMANDS[harness];
+  return env[entry.envVar]?.trim() || entry.command;
 }
 
 /** In-process MCP server for the host's web, memory, browser, and other tools. */
@@ -178,6 +183,6 @@ export function dshInstallation(env: NodeJS.ProcessEnv = process.env): string {
   if (!binary || !existsSync(binary)) throw new Error(`DeepSeek Harness is not installed. Install @deepseek-ai/dsh@${DSH_VERSION}.`);
   const anchor = join(dirname(dirname(realpathSync(binary))), "package.json");
   const pkg = JSON.parse(readFileSync(anchor, "utf8"));
-  if (pkg.name !== "@deepseek-ai/dsh" || pkg.version !== DSH_VERSION) throw new Error(`This adapter requires @deepseek-ai/dsh@${DSH_VERSION}; found ${String(pkg.version)}.`);
+  if (pkg.name !== "@deepseek-ai/dsh" || pkg.version !== DSH_VERSION) throw Object.assign(new Error(`This adapter requires @deepseek-ai/dsh@${DSH_VERSION}; found ${String(pkg.version)}.`), { code: "HARNESS_VERSION_MISMATCH" });
   return anchor;
 }

@@ -1,5 +1,11 @@
 # 02 架构
 
+## 安装维护窗口补充（2026-11-09）
+
+受控安装沿原 Node host 提供 `GET/POST /__agentcanvas/pi/agent-installations`，只接受固定 `engineId/requestId`，保留用户控制会话、CSRF、幂等请求与持久任务状态。完成后通过 `state?refreshHarnesses=1` 强制重查固定 CLI 探针；授权 health 的 `activeInstalls` 标识安装维护状态。
+
+普通运行、群聊首次写入（含邀请转群聊）与 Observer 分析预留共享安装维护边界；HTTP 在输出流开始前拒绝，服务层继续覆盖 IM 和内部调用。Observer 在异步证据读取后再次检查；后台只对尚未开始且被安装挡住的批次延后，维护中最多每秒重查，原有失败不自动重放。安装反向检查普通／群聊活动与 Observer 运行，检查和占用间不插入异步等待。
+
 ## Observer 架构（ADR-059，本机实现）
 
 [Observer 方案](13-observer.md) 在原 Node host 内区分现有无工具 RSL、无工具 L1 统计解释和带受控查询的 L2 诊断。`src/pi/observer/` 管理私有状态、版本、查询、统计、专用 Pi 装配与调度；`src/pi/learning/` 保留经验提议/审核/复用。原设置、侧栏、聊天及 Output 承担界面，系统身份固定为 `system:observer`，私有会话使用 `observer:` 前缀，不写入普通 Bot store 或原生会话。

@@ -7,6 +7,16 @@
  */
 export type AgentHarnessId = "pi" | "claude-code" | "codex" | "dsh";
 
+/** Shared display/probe catalog. A new engine adds an entry and its host adapter here. */
+export const AGENT_HARNESSES: readonly { id: AgentHarnessId; label: string; kind: "sdk" | "cli" }[] = [
+  { id: "pi", label: "Pi", kind: "sdk" },
+  { id: "claude-code", label: "Claude Code", kind: "cli" },
+  { id: "codex", label: "Codex", kind: "cli" },
+  { id: "dsh", label: "DSH", kind: "cli" },
+];
+
+export type HarnessReadinessIssue = "not_installed" | "not_executable" | "version_mismatch" | "isolation_not_enabled" | "isolation_not_ready" | "check_failed" | "runtime_unavailable";
+
 /** A preset agent: one harness plus the job it is best at. Labels live in i18n copy. */
 export type AgentPresetId = "assistant" | "planner" | "builder" | "dsh";
 
@@ -48,6 +58,9 @@ export type AgentHarnessStatus = {
   available: boolean;
   version?: string;
   error?: string;
+  /** Public reason code; the settings UI never renders raw process errors. */
+  issue?: HarnessReadinessIssue;
+  checkedAt?: number;
 };
 
 export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
@@ -57,7 +70,7 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
 };
 
 export function isAgentHarnessId(value: unknown): value is AgentHarnessId {
-  return value === "pi" || value === "claude-code" || value === "codex" || value === "dsh";
+  return typeof value === "string" && AGENT_HARNESSES.some(engine => engine.id === value);
 }
 
 export function isAgentPresetId(value: unknown): value is AgentPresetId {
