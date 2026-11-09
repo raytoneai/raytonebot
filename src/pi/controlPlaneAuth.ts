@@ -43,7 +43,7 @@ export function createControlPlaneAuth(options: { dataDir: string; now?(): numbe
     // Fixed route categories and host metadata only; no query, body, cookie, or caller-supplied identity.
     const pathname = (req.url ?? "/").split("?")[0];
     const category = pathname.split("/")[3] ?? "unknown";
-    const route = /^(?:auth|health|routines|learning|providers|bots|usage|skills|files|documents|artifacts|state|config|prompt|group|conversations|abort|approval|input|session|channels|mcp|memory|vault|provider|permissions|browser)$/.test(category) ? category : "unknown";
+    const route = /^(?:agent-installations|auth|health|observer|routines|learning|providers|bots|usage|skills|files|documents|artifacts|state|config|prompt|group|conversations|abort|approval|input|session|channels|mcp|memory|vault|provider|permissions|browser)$/.test(category) ? category : "unknown";
     try {
       mkdirSync(root, { recursive: true, mode: 0o700 });
       if ((statSync(auditFile, { throwIfNoEntry: false })?.size ?? 0) >= 2 * 1024 * 1024) renameSync(auditFile, `${auditFile}.1`);

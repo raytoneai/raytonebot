@@ -1,5 +1,10 @@
 # 03 路线图与进度
 
+### 2026-11-09 安装与 Observer 审计分类
+
+- 控制面审计固定白名单补齐 `agent-installations` 和 `observer`，Observer 子路径沿用同一分类；未知路径仍为 unknown，用户／开发者权限边界保持。
+- 快速 subagent 实现、主代理 review；8 项鉴权／审计检查通过，覆盖允许与拒绝、子路由和 query/body/cookie/CSRF 不入审计日志。独立提交，未部署。
+
 ### 2026-11-09 安装期间聊天错误文案
 
 - 原 featureError 将精确 `installer_busy` 映射到可读维护提示，中／英／日一致；既有可读错误使用同一翻译，其他诊断保持原样。安装 API 的原因码与设置页处理契约保持。

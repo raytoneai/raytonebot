@@ -1,5 +1,10 @@
 # 08 验收清单
 
+### 2026-11-09 安装与 Observer 审计分类
+
+- `node --test src/pi/controlPlaneAuth.test.ts src/pi/controlPlaneAudit.test.ts`：8 项通过；新增真实 HTTP 审计回归修复前记录 unknown 而失败，修复后安装路由保持普通用户权限、Observer 保持开发者权限，允许／拒绝及子路由均有正确分类。
+- 未知路径继续归 unknown，query、body、cookie 与 CSRF 不出现在审计内容；主代理 review 与 diff 检查通过。临时数据和本机请求，无真实安装、外部模型调用或部署。
+
 ### 2026-11-09 安装期间聊天错误文案
 
 - `node --test src/runtime/installationErrors.test.ts`：1 项通过；从 `runPiTurn` 的模拟 409 响应，经 `PiRequestError` 到最终 `featureError`，三语言均显示安装维护提示。Error／字符串／已有可读文案一致，未知错误原样保留；修复前因显示原始原因码失败。
