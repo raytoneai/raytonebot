@@ -53,6 +53,13 @@
 - 构建、52 项配置/路由检查、27 项慢加载与会话生命周期浏览器检查、40 个内置场景通过。完整回归运行曾出现浏览器超时，相关输出面板、Provider 编辑器和设置并发检查串行复验通过；本轮不将完整回归记为全绿。
 - 已更新独立密码测试服务，保留用户配置、加密密钥与历史；按用户确认选择 Raytone / `glm-5.3-flash-local`，实际页面首次发送与任务请求均使用该选择，并收到“连接成功”。未逐个调用其他厂商真实 API 或验证所有 CLI 推理协议。私有部署与验证记录在 `.agentsphere/share-test-20261107/`。
 
+### 2026-11-07 临时密码测试服务
+
+- 按用户选择创建独立 AgentSphere 沙箱，48 小时后暂停；私有权威状态在 `.agentsphere/share-test-20261107/`。未改正式 VPS 或 Cloudflare Access，未复制正式历史、工作区、Vault 或模型凭据。
+- 原 `cloud-preview.mjs` 增加显式开关的密码表单，复用签名 cookie、Host/Origin 校验及普通用户控制会话交换；无新前端组件或服务。部署开关和停止方法见[运维手册](06-deployment-runbook.md#临时密码测试入口)。
+- 构建、云入口自检、57 项主机认证/HTTP、11 项前端授权和 13 项部署检查通过。实际公网浏览器验证桌面/390px 密码页面、错误密码、登录后直接授权、空白历史与刷新保持，HTTP smoke 的 12 个工具、空请求及跨域拒绝通过。部署 SDK 的网络问题由本机私有运维包装处理，TLS 校验始终开启。
+- 尚未配置模型凭据或进行真实模型、CLI 与浏览器 Agent 任务验收；未跑全量回归。所有测试者共享该测试实例的数据与权限，不是多用户隔离。
+
 ### 2026-11-07 Provider 目录与选择体验
 
 - 沿原 SettingsDialog / ProvidersSection 补充 Raytone（`https://iruidong.com/v1`）、Qwen、xAI、Mistral AI、Groq、SiliconFlow，共 13 个品牌服务及本地/自定义入口；原 OpenRouter 与各原厂统一使用本地官方 Logo。

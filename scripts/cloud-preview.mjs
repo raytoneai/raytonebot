@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { createServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { preview } from 'vite';
@@ -91,7 +92,7 @@ const page = (title, body) => `<!doctype html><html lang="zh-CN"><head><meta cha
 // `trustProxy` is for a reverse proxy that terminates TLS and forwards the public Host in
 // x-forwarded-host (the AgentMatrix PreviewProxy). It is opt-in and only safe when the proxy
 // overwrites that header: a directly reachable server would let a caller forge it.
-function accessGate(publicOrigin, password, handoff, { trustProxy = false, previewIngress = false } = {}) {
+function accessGate(publicOrigin, password, handoff, { trustProxy = false, previewIngress = false, passwordLogin = false } = {}) {
   const origin = new URL(publicOrigin);
   assert.equal(origin.protocol, 'https:', 'RAYTONEBOT_PUBLIC_ORIGIN must use HTTPS');
   assert.equal(origin.href, `${origin.origin}/`, 'Use a bare public origin');
@@ -99,6 +100,10 @@ function accessGate(publicOrigin, password, handoff, { trustProxy = false, previ
   const expected = digest(`Basic ${Buffer.from(`raytonebot:${password}`).toString('base64')}`);
   const secret = handoff?.secret;
   if (secret !== undefined) assertHandoffSecret(secret);
+  assert.ok(!passwordLogin || secret, 'Password login requires a session signing secret');
+  const passwordDigest = digest(password);
+  let loginAttempts = 0;
+  let loginWindow = 0;
   const control = handoff?.controlOrigin ? new URL(handoff.controlOrigin).origin : undefined;
   const redeem = secret ? handoffRedeemer(secret, origin.origin) : undefined;
   const welcomeLink = control ? `<p><a href="${control}/welcome">回到欢迎页重新进入</a></p>` : '';
@@ -120,8 +125,15 @@ function accessGate(publicOrigin, password, handoff, { trustProxy = false, previ
     const html = (status, markup) => {
       res.statusCode = status;
       res.setHeader('content-type', 'text/html; charset=utf-8');
-      res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'");
+      res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
       res.end(markup);
+    };
+    const setSession = () => res.setHeader('set-cookie', `${SESSION_COOKIE}=${issueSession(secret)}; Max-Age=${SESSION_TTL_MS / 1000}; Path=/; Secure; HttpOnly; SameSite=Lax`);
+    const loginPage = (status = 401, error = '') => {
+      // no-referrer makes native form POST send Origin: null, which fails the CSRF check.
+      res.setHeader('referrer-policy', 'same-origin');
+      res.setHeader('x-robots-tag', 'noindex, nofollow');
+      return html(status, page('RaytoneBot · 测试访问', `<style>body{color:#24332d;background:#f6f7f5}main{padding:32px;background:white;border:1px solid #dfe5df;border-radius:20px}h1{font-size:26px;margin:0 0 8px}p{color:#617067}label{display:block;margin-top:24px}input,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;border-radius:10px}input{margin:8px 0 16px;border:1px solid #aab9af}button{border:0;background:#284d3e;color:white;cursor:pointer}input:focus-visible,button:focus-visible{outline:3px solid #80b59c;outline-offset:3px}</style><main><h1>RaytoneBot</h1><p>欢迎试用。输入访问密码即可进入。</p>${error ? `<p role="alert" style="color:#b42318">${error}</p>` : ''}<form method="post" action="/__raytone/login"><label for="password">访问密码</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required autofocus><button type="submit">进入测试</button></form></main>`));
     };
     // A reverse proxy may rewrite Host to the upstream address. When it does, the only
     // trustworthy signal left is that the request arrived through the proxy port; a
@@ -139,12 +151,36 @@ function accessGate(publicOrigin, password, handoff, { trustProxy = false, previ
     const viaPreviewIngress = previewIngress && trustProxy && Boolean(forwardedPort) &&
       req.headers.host === new URL(localOrigin).host;
     const path = (req.url ?? '/').split('?')[0];
+    if (passwordLogin && path === '/__raytone/login') {
+      if (req.method === 'GET') return loginPage(200);
+      if (req.method !== 'POST') return reject(405, 'Method not allowed');
+      if (req.headers.origin !== origin.origin || req.headers['sec-fetch-site'] === 'cross-site') return reject(403, 'Cross-origin requests are not allowed');
+      if (req.headers['content-type']?.split(';')[0] !== 'application/x-www-form-urlencoded') return reject(415, 'Unsupported content type');
+      if (Date.now() - loginWindow >= 60_000) { loginWindow = Date.now(); loginAttempts = 0; }
+      if (++loginAttempts > 30) { res.setHeader('retry-after', '60'); return loginPage(429, '尝试次数过多，请一分钟后重试。'); }
+      return (async () => {
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 4096) return reject(413, 'Request too large');
+          chunks.push(chunk);
+        }
+        const supplied = new URLSearchParams(Buffer.concat(chunks).toString('utf8')).get('password') ?? '';
+        if (!timingSafeEqual(digest(supplied), passwordDigest)) return loginPage(401, '密码不正确，请重试。');
+        setSession();
+        // The explicit login also starts the existing trusted-cloud control session exchange.
+        res.setHeader('location', '/#control-plane=');
+        res.statusCode = 303;
+        res.end();
+      })().catch(() => { if (!res.headersSent) reject(400, 'Invalid request'); });
+    }
     if (path === HANDOFF_PATH) {
       if (!redeem || req.method !== 'GET') return reject(404, 'Not found');
       // Arrives as a cross-site navigation from the welcome page: the one-time token is the credential.
       const token = new URL(req.url, origin).searchParams.get('t');
       if (!redeem(token)) return html(401, page('链接已失效', `<p>这个进入链接已失效或已使用。</p>${welcomeLink}`));
-      res.setHeader('set-cookie', `${SESSION_COOKIE}=${issueSession(secret)}; Max-Age=${SESSION_TTL_MS / 1000}; Path=/; Secure; HttpOnly; SameSite=Lax`);
+      setSession();
       // A same-origin follow-up navigation, so the app's own requests pass the cross-site check below.
       return html(200, page('RaytoneBot', '<meta http-equiv="refresh" content="0;url=/"><p>正在进入…</p>'));
     }
@@ -152,12 +188,16 @@ function accessGate(publicOrigin, password, handoff, { trustProxy = false, previ
     const session = secret ? readCookie(req.headers.cookie, SESSION_COOKIE) : undefined;
     if (!viaPreviewIngress && !timingSafeEqual(digest(authorization), expected) &&
         !(session && sessionValid(secret, session))) {
+      if (passwordLogin) return loginPage();
       if (!secret) {
         res.setHeader('www-authenticate', 'Basic realm="RaytoneBot", charset="UTF-8"');
         return reject(401, 'Authentication required');
       }
       return html(401, page('需要重新进入', `<p>登录已过期，请从欢迎页进入。</p>${welcomeLink}`));
     }
+    // A shared link can be opened from another site; only an authenticated document entry is safe.
+    if (passwordLogin && req.method === 'GET' && path === '/' && req.headers.origin === undefined &&
+        req.headers['sec-fetch-mode'] === 'navigate' && req.headers['sec-fetch-dest'] === 'document') delete req.headers['sec-fetch-site'];
     if ((req.headers.origin !== undefined && req.headers.origin !== origin.origin) ||
         req.headers['sec-fetch-site'] === 'cross-site') {
       return reject(403, 'Cross-origin requests are not allowed');
@@ -355,6 +395,53 @@ if (process.argv.includes('--check')) {
     rmSync(diagnosticDir, { recursive: true, force: true });
   }
   assert.throws(() => accessGate(origin, password, { secret: 'short' }));
+  assert.throws(() => accessGate(origin, password, undefined, { passwordLogin: true }));
+  const loginGate = accessGate(origin, password, { secret }, { passwordLogin: true });
+  const loginServer = createServer((req, res) => loginGate(req, res, () => res.end('private app')));
+  await new Promise((resolve) => loginServer.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = `http://127.0.0.1:${loginServer.address().port}`;
+    const request = (path, options = {}) => new Promise((resolve, reject) => {
+      const req = httpRequest(`${address}${path}`, { method: options.method, headers: { host: new URL(origin).host, ...options.headers } }, (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => resolve(new Response(Buffer.concat(chunks), { status: res.statusCode, headers: Object.fromEntries(Object.entries(res.headers).map(([name, value]) => [name, Array.isArray(value) ? value.join(', ') : value])) })));
+        res.on('error', reject);
+      });
+      req.on('error', reject);
+      req.end(options.body?.toString());
+    });
+    const submit = (value, headers = {}) => request('/__raytone/login', { method: 'POST', headers: { origin, 'content-type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams({ password: value }) });
+    for (const path of ['/', '/assets/app.js', '/__agentcanvas/pi/state']) {
+      const response = await request(path);
+      assert.equal(response.status, 401);
+      assert.match(await response.text(), /type="password"/);
+      assert.equal(response.headers.get('www-authenticate'), null);
+      assert.equal(response.headers.get('referrer-policy'), 'same-origin', 'native form POST must retain its Origin');
+    }
+    assert.equal((await submit('wrong')).status, 401);
+    assert.equal((await submit(password, { origin: 'https://evil.example' })).status, 403);
+    assert.equal((await submit(password, { 'content-type': 'application/json' })).status, 415);
+    assert.equal((await submit('x'.repeat(5000))).status, 413);
+    const loggedIn = await submit(password);
+    assert.equal(loggedIn.status, 303);
+    assert.equal(loggedIn.headers.get('location'), '/#control-plane=');
+    const cookie = loggedIn.headers.get('set-cookie');
+    assert.match(cookie, /Secure; HttpOnly; SameSite=Lax/);
+    const sessionCookie = cookie.split(';')[0];
+    assert.equal(await (await request('/__agentcanvas/pi/state', { headers: { cookie: sessionCookie } })).text(), 'private app');
+    assert.equal((await request('/', { headers: { cookie: `${sessionCookie}tampered` } })).status, 401);
+    assert.equal((await request('/__agentcanvas/pi/state', { headers: { cookie: sessionCookie, origin: 'https://evil.example' } })).status, 403);
+    const navigation = { cookie: sessionCookie, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
+    assert.equal((await request('/', { headers: navigation })).status, 200);
+    assert.equal((await request('/__agentcanvas/pi/state', { headers: navigation })).status, 403);
+    for (let i = 0; i < 30; i++) await submit('wrong');
+    assert.equal((await submit(password)).status, 429);
+    assert.equal((await request('/', { headers: { cookie: sessionCookie } })).status, 200);
+  } finally {
+    loginServer.closeAllConnections();
+    await new Promise((resolve) => loginServer.close(resolve));
+  }
   console.log('PASS: cloud authentication, exact host/origin, CSRF rejection, trusted normalization, handoff sessions, redacted bounded diagnostics.');
 } else {
   const handoffSecret = process.env.RAYTONEBOT_HANDOFF_SECRET || undefined;
@@ -362,7 +449,7 @@ if (process.argv.includes('--check')) {
   const previewIngress = process.env.RAYTONEBOT_PREVIEW_INGRESS === '1';
   const guard = accessGate(process.env.RAYTONEBOT_PUBLIC_ORIGIN, process.env.RAYTONEBOT_PASSWORD,
     handoffSecret ? { secret: handoffSecret, controlOrigin: process.env.RAYTONEBOT_CONTROL_ORIGIN || undefined } : undefined,
-    { trustProxy, previewIngress });
+    { trustProxy, previewIngress, passwordLogin: process.env.RAYTONEBOT_PASSWORD_LOGIN === '1' });
   // The gate holds the password and handoff secret now; agent tools inherit this process's environment.
   delete process.env.RAYTONEBOT_PASSWORD;
   delete process.env.RAYTONEBOT_HANDOFF_SECRET;

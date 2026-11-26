@@ -344,6 +344,10 @@ def main() -> None:
         env["RAYTONEBOT_HANDOFF_SECRET"] = handoff_secret
         if access.get("controlOrigin"):
             env["RAYTONEBOT_CONTROL_ORIGIN"] = access["controlOrigin"]
+    if access.get("passwordLogin") is True:
+        if not handoff_secret:
+            fail("password login requires handoffSecret in access.json")
+        env["RAYTONEBOT_PASSWORD_LOGIN"] = "1"
     # Model keys: a value in this machine's environment wins; otherwise keep the sandbox's current
     # one, so a redeploy from a shell without the key does not silently disable the models.
     # TAVILY_API_KEY backs web_search; the bot uses it, agents never see it (ADR-034).

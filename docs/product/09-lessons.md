@@ -2,6 +2,8 @@
 
 - **引擎名称不等于模型供应商**（2026-11-08）→ DSH 接入误用 Claude 的 Anthropic 端点检查，并关闭原生 `llm-pi-ai`，导致已配置 Raytone 等服务无法执行；ACP 续聊还会优先恢复历史模型。按配置协议复用引擎原有适配器，每轮显式选择 provider/model，确认成功后才发送任务；回归必须覆盖自定义地址、手填模型、切换模型续聊和旧原生会话。不能靠换回 DeepSeek 或猜代理的 Anthropic 地址解决。历史列表也要保留主机 `botId` 并优先于旧浏览器绑定，否则自定义 Bot 的会话会被归到引擎预设，无法从当前 Bot 恢复。
 
+- **原生密码表单被自己的同源检查拒绝**（2026-11-07）→ `Referrer-Policy: no-referrer` 会让非 CORS 的表单 POST 携带 `Origin: null`；手工填写 Origin 的 HTTP 测试无法发现。密码页面改用 `same-origin`，继续严格拒绝外站和 null Origin，并用真实浏览器覆盖错误密码与登录跳转。[浏览器行为说明](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy)。
+
 - **Chromium 版本可读不代表浏览器可启动**（2026-11-03）→ VPS 上 headless shell 已安装，实际渲染仍被 Ubuntu AppArmor user namespace 限制终止，界面只报浏览器未运行。以实际受限 UID、no-new-privs 和空白临时 profile 捕获 `No usable sandbox!`，对照内核拒绝记录定位；仅为 root 只读精确可执行路径增加 `userns` profile，保持全局限制与 Chromium 沙箱。验收须覆盖真实导航、实时帧、输入和 renderer 的 seccomp/user namespace；不能只做 `--version` 或健康检查，也不应靠 `--no-sandbox` 绕过。
 
 - **用户用 Agent 名称举例，不等于限定扩展名单**（2026-11-03）→ Agent 环境检查按共享引擎目录、主机命令注册和统一原因码接入后续任意适配器；示例名称不生成预置占位项，也不据此增加未接入的运行引擎。

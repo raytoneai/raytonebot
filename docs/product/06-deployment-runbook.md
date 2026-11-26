@@ -42,6 +42,14 @@ L2 的实际开放条件是 `!sandboxed && !process.env.RAYTONEBOT_PUBLIC_ORIGIN
 
 `.gitignore` 已排除 `.agentsphere/`、`.env*`、`backups/`。
 
+### 临时密码测试入口
+
+独立测试使用新的 `--state-dir` 和新的沙箱，不复用正式实例的数据。该目录的私有 `access.json` 除 24 位以上随机 `password` 外，设置 `passwordLogin: true` 和 32 字节随机 hex `handoffSecret`；部署脚本据此启用 `RAYTONEBOT_PASSWORD_LOGIN=1`。未显式启用的实例保持原认证方式。
+
+访问页面显示密码表单，`POST /__raytone/login` 只接受同源表单、限制正文 4 KiB 和每实例每分钟 30 次尝试。登录复用原签名 HttpOnly / Secure / SameSite 会话，并通过原入口片段显式触发普通用户控制会话交换；静态资源与 API 同样受保护，CSRF 校验不变。Basic Auth 仍供运维检查。此入口不需要 Cloudflare Access，也不是多用户账户系统：持有同一密码的测试者共享该测试实例的数据和权限。
+
+可用 `sandbox.py --state-dir <测试目录> create --timeout 172800` 创建 48 小时窗口，再按下述部署命令发布。到期暂停，访问不会自动唤醒；提前结束用同目录的 `pause`。模型配置和凭据是否复制须按本次授权处理，默认不迁移正式历史、工作区或 Vault。实例地址及访问密码仅保存在私有状态目录，不写入文档。
+
 ## 欢迎/管理服务（control，ADR-041）
 
 在一台常驻主机上，从仓库根目录运行（需要 `npm ci`、`e2b<2` 的 Python venv，以及 git）：
