@@ -1,4 +1,14 @@
 /* One settings dialog with a section rail and independently scrolling content. */
+.settings-environment-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.settings-environment-heading .settings-intro { margin: 0; flex: 1 1 180px; }
+.settings-agent-environment > .settings-note { margin-block: 12px 20px; }
+.settings-agent-environment .settings-environment-row { align-items: flex-start; flex-wrap: wrap; }
+.settings-environment-row .settings-row-main { flex: 1 1 180px; overflow-wrap: anywhere; }
+.settings-environment-row .settings-status { flex-shrink: 0; }
+.settings-environment-row .settings-note { display: block; margin: 6px 0 0; }
+.settings-environment-actions { display: grid; justify-items: end; gap: 10px; flex: none; }
+.settings-agent-environment a { color: var(--accent-text); }
+
 .settings-overlay {
   position: fixed;
   inset: 0;

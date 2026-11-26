@@ -6,7 +6,7 @@ import type { OutputPanelItem } from "../agent-preview/outputframe/panelItem";
 import { controlPlaneCopy, controlPlaneMessage } from "../../i18n/copy/controlPlane";
 import { controlPlaneSession } from "../../runtime/controlPlaneSession";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { BarChart3, Brain, CalendarClock, Info, KeyRound, MessagesSquare, Palette, Plug, Server, ShieldCheck, Terminal, X } from "lucide-react";
+import { BarChart3, Brain, CalendarClock, Cpu, Info, KeyRound, MessagesSquare, Palette, Plug, Server, ShieldCheck, Terminal, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { featureText } from "../../i18n/copy/features.ts";
 import type { LearningSettings } from "../../runtime/useLearning";
@@ -45,6 +45,8 @@ import "./settings.css";
 import { SkillsSection } from "./SkillsSection";
 import { UsageSection } from "./UsageSection";
 import { VaultSection } from "./VaultSection";
+import { AgentEnvironmentSection } from "./AgentEnvironmentSection";
+import { useAgentEnvironment, type AgentEnvironmentCheck, type AgentInstallerClient } from "../../runtime/useAgentEnvironment";
 
 /**
  * One dialog owns the section rail and provider drafts. Saving persists configuration
@@ -54,7 +56,7 @@ import { VaultSection } from "./VaultSection";
 export type { PermissionMode } from "./PermissionsSection";
 export type { ProviderPatch } from "../../runtime/providerSettings";
 
-export type SettingsSectionId = "providers" | "permissions" | "channels" | "routines" | "mcp" | "memory" | "vault" | "usage" | "appearance" | "about" | "developer";
+export type SettingsSectionId = "providers" | "environment" | "permissions" | "channels" | "routines" | "mcp" | "memory" | "vault" | "usage" | "appearance" | "about" | "developer";
 type SectionId = SettingsSectionId;
 
 export type SettingsDialogProps = {
@@ -69,6 +71,9 @@ export type SettingsDialogProps = {
   project: AgentFrontendProject;
   providerSettingsStatus?: ProviderSettingsStatus;
   runtime?: PiRuntimeState;
+  /** Host preflight only. Absent in standalone fixtures and older integrations. */
+  onCheckEnvironment?: AgentEnvironmentCheck;
+  agentInstaller?: AgentInstallerClient;
   isRunning: boolean;
   savedProviderSettings?: import("../../pi/piClient").ProviderSettingsView;
   sessionKeys: Record<string, string>;
@@ -129,6 +134,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
     setSection(next);
     onSectionChangeRef.current?.(next);
   };
+  const environment = useAgentEnvironment(props.open && section === "environment", props.onCheckEnvironment, props.agentInstaller);
   const navigationRef = useSettingsNavigation(props.open, section, locale);
   const [confirmClose, setConfirmClose] = useState(false);
   // Closing settings or changing sections keeps unsaved routine drafts for this page session.
@@ -161,6 +167,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   }, [props.open]);
   const nav: { id: SectionId; label: string; Icon: typeof Server }[] = [
     { id: "providers", label: t.nav.providers, Icon: Server },
+    ...(props.onCheckEnvironment ? [{ id: "environment" as const, label: t.nav.environment, Icon: Cpu }] : []),
     { id: "permissions", label: t.nav.permissions, Icon: ShieldCheck },
     ...(props.imChannels ? [{ id: "channels" as const, label: t.nav.channels, Icon: MessagesSquare }] : []),
     ...(props.routines ? [{ id: "routines" as const, label: t.nav.routines, Icon: CalendarClock }] : []),
@@ -218,6 +225,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
                   onUpdateProvider={editor.update} onSessionKeyChange={editor.setKey} onSetDefaultProvider={editor.setDefault} />
               </fieldset> : null}
               {section === "permissions" ? <PermissionsSection t={t} runtime={props.runtime} permissionDefault={props.permissionDefault} onPermissionDefaultChange={props.onPermissionDefaultChange} /> : null}
+              {section === "environment" && props.onCheckEnvironment ? <AgentEnvironmentSection state={environment} /> : null}
               {section === "channels" && props.imChannels ? <ChannelsSection t={t} state={props.imChannels} /> : null}
               {section === "routines" && props.routines ? <RoutinesSection key={props.initialBotId ?? "all"} t={t} state={props.routines} initialBotId={props.initialBotId} onOpenConversation={props.onOpenConversation}
                 drafts={routineDrafts} onDraft={(id, draft) => setRoutineDrafts(current => ({ ...current, [id]: draft }))} /> : null}

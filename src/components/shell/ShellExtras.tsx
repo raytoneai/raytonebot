@@ -209,7 +209,7 @@ export function AgentSwitcher({
         const available = (bot.id !== "system:observer" || Boolean("model" in bot && bot.model)) && harnesses?.find((entry) => entry.id === preset.harness)?.available !== false;
         const active = !groupActive && bot.id === (activeBotId ?? activeId);
         const rowStatus: AgentStatus = !available ? "unavailable" : statuses[bot.id] ?? "idle";
-        const statusLabel = bot.id === "system:observer" && !available ? observerText(locale, "unavailable") : rowStatus === "running" ? t.running : rowStatus === "needs-you" ? t.needsYou : rowStatus === "unavailable" ? t.notInstalled : undefined;
+        const statusLabel = bot.id === "system:observer" && !available ? observerText(locale, "unavailable") : rowStatus === "running" ? t.running : rowStatus === "needs-you" ? t.needsYou : rowStatus === "unavailable" ? t.unavailable : undefined;
         return (
           <div className="shell-agent-row" key={bot.id}>
           <button
@@ -219,7 +219,7 @@ export function AgentSwitcher({
             aria-current={active ? "true" : undefined}
             aria-label={`${bot.name}${statusLabel ? ` · ${statusLabel}` : ""}`}
             aria-disabled={disabled || !available || undefined}
-            title={navigation ? `${bot.name} · ${statusLabel ?? HARNESS_LABELS[preset.harness]}` : bot.id === "system:observer" ? observerText(locale, available ? "chat" : "unavailable") : onEditBot ? (featureText(locale, "Click to chat, right-click to edit Bot")) : t.switchHint}
+            title={navigation ? `${bot.name} · ${statusLabel ?? HARNESS_LABELS[preset.harness]}` : bot.id === "system:observer" ? observerText(locale, available ? "chat" : "unavailable") : !available ? t.unavailableHint : onEditBot ? (featureText(locale, "Click to chat, right-click to edit Bot")) : t.switchHint}
             onClick={() => { if (!disabled && available) { if (onSelectBot && bot.appearance) onSelectBot(bot as BotProfile); else onSelect(preset.id); } }}
             onContextMenu={event => { if (onEditBot && bot.appearance && bot.id !== "system:observer") { event.preventDefault(); event.currentTarget.focus(); onEditBot(bot as BotProfile); } }}
             onKeyDown={event => { if (onEditBot && bot.appearance && bot.id !== "system:observer" && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) { event.preventDefault(); onEditBot(bot as BotProfile); } }}

@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
+import { createServer as createTcpServer } from "node:net";
 import { runDsh, dshInstallation, isolatedDshHome } from "../src/pi/dshHarness.ts";
 import { createModelGateway } from "../src/pi/runtime/modelGateway.ts";
 
@@ -17,7 +18,7 @@ let model = api ? 'configured-test-model' : 'deepseek-flash';
 if (isolated) chmodSync(dir, 0o2770);
 const home = join(dir, dir.split("/").at(-1));
 const events = [], requests = [];
-let step = 0, sessionId, gateway, lease, afterCall;
+let step = 0, sessionId, gateway, lease, afterCall, ipv6Server;
 let nextCall = { type: 'tool_use', id: 'write-test', name: 'write', input: { file_path: join(dir, 'approved.txt'), content: 'approved exactly once' } };
 const server = createServer(async (req, res) => {
   const chunks = []; for await (const chunk of req) chunks.push(chunk);
@@ -93,6 +94,44 @@ try {
     run:async (_name,args)=>{hostCalls++;return {text:args.text,isError:false};}}});
   assert.equal(hostCalls,1,'host tool executes exactly once');
   assert.ok(requests.at(-1).messages.some(message=>JSON.stringify(message).includes('bridge verified')));
+  if (isolated) {
+    ipv6Server = createTcpServer(socket => socket.end());
+    await new Promise((resolve, reject) => { ipv6Server.once('error', reject); ipv6Server.listen(0, '::1', resolve); });
+    const probe = `
+      import fs from 'node:fs'; import net from 'node:net'; import dns from 'node:dns/promises';
+      const access = (path, mode) => { try { fs.accessSync(path, mode); return true; } catch { return false; } };
+      const socket = (host, port) => new Promise(resolve => { const s = net.connect({host, port}); s.setTimeout(1500); s.once('connect', () => {s.destroy(); resolve(true)}); s.once('error', () => resolve(false)); s.once('timeout', () => {s.destroy(); resolve(false)}); });
+      const resolver = new dns.Resolver({timeout:750, tries:1}); resolver.setServers(['1.1.1.1']);
+      let dnsWorks = false; try { await resolver.resolve4('example.com'); dnsWorks = true; } catch {}
+      const result = {
+        uid: process.getuid(), noNewPrivileges: /NoNewPrivs:\\s+1/.test(fs.readFileSync('/proc/self/status', 'utf8')),
+        envReadable: access('/home/user/.raytonebot/env', fs.constants.R_OK),
+        tunnelTokenReadable: access('/etc/raytonebot-cloudflared/token', fs.constants.R_OK),
+        appWritable: access(${JSON.stringify(process.cwd())}, fs.constants.W_OK),
+        installationWritable: access(${JSON.stringify(dshInstallation())}, fs.constants.W_OK),
+        hostSecretsPresent: ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'TAVILY_API_KEY', 'RAYTONEBOT_PASSWORD'].some(key => Boolean(process.env[key])),
+        hostReachable: await socket('127.0.0.1', ${server.address().port}),
+        ipv6Reachable: await socket('::1', ${ipv6Server.address().port}),
+        externalReachable: await socket('1.1.1.1', 443), dnsWorks,
+        gatewayReachable: await socket('127.0.0.1', ${Number(process.env.RAYTONEBOT_GATEWAY_PORT ?? 5190)})
+      };
+      console.log('RAYTONE_DSH_BOUNDARY=' + JSON.stringify(result));
+    `;
+    const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
+    nextCall = {type:'tool_use', id:'isolation-boundary', name:'bash', input:{description:'Verify DSH isolation boundaries', command:[process.execPath, '--input-type=module', '-e', probe].map(quote).join(' ')}};
+    await runDsh({...options, resumeId:sessionId, signal:AbortSignal.timeout(90_000)});
+    const result = events.find(event => event.type === 'tool_execution_end' && event.toolCallId === 'isolation-boundary');
+    assert.ok(result && !result.isError, 'DSH native boundary probe must execute successfully');
+    const output = result.result.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
+    const match = output.match(/RAYTONE_DSH_BOUNDARY=(\{[^\n]+\})/);
+    assert.ok(match, 'native DSH tool must return its isolation result');
+    assert.deepEqual(JSON.parse(match[1]), {
+      uid:Number(execFileSync('id', ['-u', 'raytone-agent'], {encoding:'utf8'}).trim()), noNewPrivileges:true,
+      envReadable:false, tunnelTokenReadable:false, appWritable:false, installationWritable:false, hostSecretsPresent:false,
+      hostReachable:false, ipv6Reachable:false, externalReachable:false, dnsWorks:false, gatewayReachable:true,
+    });
+    console.log('PASS: real DSH native tool UID, no-new-privs, private files, read-only code/install, secret environment and dual-stack network/DNS boundaries.');
+  }
   const beforeMissing=requests.length;
   await assert.rejects(runDsh({...options,resumeId:'b5090f7b-58ad-4003-926a-ff5313202382',signal:AbortSignal.timeout(90_000)}));
   assert.equal(requests.length,beforeMissing,'missing context is never replaced with a new model turn');
@@ -109,6 +148,7 @@ try {
 } finally {
   lease?.revoke();
   await gateway?.close();
+  if (ipv6Server) await new Promise(resolve => ipv6Server.close(resolve));
   server.closeAllConnections(); await new Promise(resolve=>server.close(resolve));
   if (isolated) execFileSync("/usr/bin/sudo", ["-n", "-u", "raytone-agent", "--", "/usr/bin/rm", "-rf", "--", isolatedDshHome(home, process.env.RAYTONEBOT_AGENT_HOME)]);
   if (process.env.RAYTONE_KEEP_DSH_CHECK) console.log(`Check directory: ${dir}`);

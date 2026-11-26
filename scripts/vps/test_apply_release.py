@@ -116,9 +116,10 @@ class ReleaseTest(unittest.TestCase):
                 self.assertFalse((root / 'escape').exists())
 
     def test_busy_tasks_refuse_update(self):
-        with patch.object(apply_release, 'health', return_value={'activeRuns': 1}):
-            with self.assertRaisesRegex(RuntimeError, 'active tasks'):
-                apply_release.idle()
+        for state in ({'activeRuns': 1}, {'activeRuns': 0, 'activeInstalls': 1}):
+            with patch.object(apply_release, 'health', return_value=state):
+                with self.assertRaisesRegex(RuntimeError, 'active tasks'):
+                    apply_release.idle()
 
     def test_failed_activation_restores_previous_app_and_services(self):
         with tempfile.TemporaryDirectory() as directory:

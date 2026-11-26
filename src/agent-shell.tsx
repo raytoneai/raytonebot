@@ -64,6 +64,8 @@ import {
   checkPiAttachment,
   configurePiRuntime,
   getPiRuntimeState,
+  getAgentInstallations,
+  installAgentEngine,
   getBrowserState,
   getStoredConversation,
   getStoredConversationSummary,
@@ -1945,6 +1947,13 @@ export function AgentApp() {
             project={activeProject}
             providerSettingsStatus={providerSettingsStatus}
             runtime={piRuntimeState}
+            onCheckEnvironment={async signal => {
+              const state = await getPiRuntimeState(fetch, { refreshHarnesses: true, signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]) });
+              if (!state.harnesses) throw new Error("Host environment checks are unavailable.");
+              if (!signal.aborted) setPiRuntimeState(current => current ? { ...current, harnesses: state.harnesses } : state);
+              return state.harnesses;
+            }}
+            agentInstaller={{ read: signal => getAgentInstallations(AbortSignal.any([signal, AbortSignal.timeout(20_000)])), install: (id, requestId) => installAgentEngine(id, requestId) }}
             isRunning={piRunning}
             sessionKeys={sessionKeys}
             savedProviderSettings={savedProviderSettings}

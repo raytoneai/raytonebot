@@ -357,8 +357,16 @@ export async function deleteMcpServer(id: string, fetcher: typeof fetch = fetch)
   if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Delete failed"));
 }
 
-export async function getPiRuntimeState(fetcher: typeof fetch = fetch, options: { signal?: AbortSignal } = {}): Promise<PiRuntimeState> {
-  return requestJson<PiRuntimeState>(fetcher, `${PI_API_PREFIX}/state`, undefined, options.signal);
+export async function getPiRuntimeState(fetcher: typeof fetch = fetch, options: { refreshHarnesses?: boolean; signal?: AbortSignal } = {}): Promise<PiRuntimeState> {
+  return requestJson<PiRuntimeState>(fetcher, `${PI_API_PREFIX}/state${options.refreshHarnesses ? "?refreshHarnesses=1" : ""}`, undefined, options.signal);
+}
+
+export async function getAgentInstallations(signal?: AbortSignal, fetcher: typeof fetch = fetch) {
+  return requestJson<import("./engineInstallationTypes.ts").EngineInstallView>(fetcher, `${PI_API_PREFIX}/agent-installations`, undefined, signal);
+}
+
+export async function installAgentEngine(engineId: string, requestId: string, fetcher: typeof fetch = fetch) {
+  return requestJson<import("./engineInstallationTypes.ts").EngineInstallView>(fetcher, `${PI_API_PREFIX}/agent-installations`, { engineId, requestId }, AbortSignal.timeout(15_000));
 }
 
 /** Creates a saved prefix and returns the original submission; never starts the draft. */

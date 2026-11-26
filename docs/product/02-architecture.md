@@ -78,6 +78,18 @@
 
 网页回显的秘密子串由 `browserRedaction.ts` 在主机输出边界过滤，凭据集合跨浏览器 worker 重启保留；错误文本可重复脱敏而不改坏替换标记。主机内部 URL 与元素事实保持原值供页面绑定、权限分类使用；模型结果只过滤网页名称、值、URL、标题等内容，保留生成的 snapshot/page ID、ref、角色/状态与分页协议。
 
+## Agent 环境检查（2026-11-03）
+
+同一分类还提供显式「安装 / 重新安装」。`GET /__agentcanvas/pi/agent-installations` 读取部署能力与最后任务，`POST` 仅接受 `engineId/requestId`，要求用户控制会话、Origin/CSRF 和读取请求体后的授权复核。`engineInstallations.ts` 管理互斥、空闲检查、持久请求去重和任务状态；`<dataDir>/installations/state.json` 保存最近 20 项，不保存输出、秘密或命令。关闭界面继续执行，重启标记中断而不重放。Controller 阻止安装期间的新运行，VPS 发布检查也拒绝活跃安装。
+
+Linux VPS 通过 root 所有 `/usr/local/sbin/raytonebot-install-engine` 与 `/etc/raytonebot-engine-installers.json` 提供能力；精确 sudo 规则只允许 `user` 请求登记 ID。官方 npm 包、固定兼容版本、命令与文档来源由可信部署更新 `scripts/vps/engine-installers.json`，不是浏览器参数。包及安装脚本以独立 `raytone-installer` 身份、干净环境和独立 HOME 执行，使用官方 npm registry；固定超时和退出清理覆盖子进程。完整性/版本和 CLI 检查后，将只读安装树放到 `/opt/raytone-engines/`，原子替换 `/usr/local/bin/` 链接，旧目标保留。仅支持链接或缺失入口，拒绝覆盖普通文件；拒绝安装树向外的符号链接/硬链接和特殊文件。Pi SDK 随应用管理，没有单独安装按钮；未配置该能力的其他主机显示未启用。安装不等于登录、模型服务或隔离权限就绪，完成后仍执行原环境检查。扩展实际 Agent 时，共用上述计划和状态契约，增加适配器、目录项及部署安装计划，不为示例 Agent 预建占位功能。
+
+原 SettingsDialog 的「Agent 环境」分类复用 `GET /__agentcanvas/pi/state?refreshHarnesses=1`，普通用户控制会话保护不变。`harnesses` 保留既有 `id/available/version/error`，新增可选 `issue/checkedAt`；旧调用与缺省预览保持兼容。手动检查跳过 60 秒的已完成缓存，正在运行的同一主机探针被合并；版本命令限时 8 秒、输出上限 16 KiB，使用去秘密环境，仅执行主机固定注册命令。Pi 校验部署隔离条件并初始化 SDK 状态；CLI 校验版本命令、适配器前置要求和部署隔离检查。就绪不等于模型凭据/登录可用、真实任务成功或完整隔离专项验收。
+
+通用扩展入口：`src/pi/harnessCatalog.ts` 的 `AGENT_HARNESSES` 维护支持的引擎 ID、名称和运行方式；`cliHarnessConfig.ts` 的 `CLI_HARNESS_COMMANDS` 维护 CLI 入口、主机覆盖变量及版本参数；`cliHarness.ts` 的 `harnessRequirements` 挂载引擎特有检查，返回统一原因码。新增 Agent 同时接入其运行适配器和对应检查，不把示例引擎名称当作封闭列表，不允许前端传入任意检测命令。设置页按目录遍历统一状态；共享身份校验亦读取该目录。
+
+`runtime/useAgentEnvironment.ts` 仅在该分类可见时读取状态，忙碌期间防重复，离开分类/关闭设置会取消只读客户端请求并拒绝迟到结果；失败保留旧报告并显式提示。显式安装请求独立于页面生命周期，重开后读回进度，完成后刷新探针。状态原样提供给既有 Settings owner 下的 helper，三语文案只解释原因码，不渲染原始进程错误、凭据或配置值；检查不安装软件、更改主机配置或发起模型调用。
+
 ## DSH 接入与隔离运行
 
 创建 Bot 的现有表单可选择 `dsh`（DeepSeek Harness），原三个内置 Bot 与默认模型不变。`piRuntimeController.ts` 的 `runCliPrompt` → `dshHarness.ts` 启动已安装的固定版本 `@deepseek-ai/dsh@0.2.1-rc.2`；`dshProtocol.ts` 将 ACP 的文本、思考、工具、审批转换成 Pi wire events，继续使用 `piAdapter` 和现有界面。ACP 此版本只推送已提交文本。

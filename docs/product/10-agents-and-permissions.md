@@ -87,7 +87,9 @@ Pi、Claude Code、Codex 和可选 DSH 走同一条事件渲染链路。Claude/C
 | 停止 | 进程组 SIGTERM，1.5 s 后 SIGKILL（`src/pi/runtime/process.ts`） | 同左 |
 | 本机配置隔离 | `--safe-mode`；模型服务模式下 `--setting-sources ""` | 每轮临时 HOME/CODEX_HOME，不加载用户 config；只链接原生 sessions；本机登录模式单独复制 auth.json，云端禁用登录模式 |
 
-可执行文件可用 `RAYTONEBOT_CLAUDE_BIN` / `RAYTONEBOT_CODEX_BIN` 指定。`GET /state` 返回 `harnesses`，设置面板据此显示「未安装」。
+可执行文件可用 `RAYTONEBOT_CLAUDE_BIN` / `RAYTONEBOT_CODEX_BIN` 指定。`GET /state` 返回 `harnesses`，原侧栏等入口对 `available=false` 显示「不可用」；程序缺失、版本不匹配或部署配置未就绪均可能导致该状态，不能据此断言「未安装」。
+
+设置中的「Agent 环境」提供现有引擎的基础环境检查、手动重查，以及部署能力已配置时的显式官方安装/重装；区分版本、程序和隔离条件问题。安装使用主机固定兼容版本，要求控制会话及空闲环境，包代码以独立安装账号执行，不能接收任意命令或获得主机密钥；不自动安装、登录、更改模型或隔离权限。后续实际 Agent 共用引擎目录、固定探针、特有前置条件及通用安装任务契约，详见[架构与扩展入口](02-architecture.md#agent-环境检查2026-11-03)。
 
 代码来源：启动参数与 Claude stdio 审批协议参照 TelegramAgent（`backend/src/claudeCodeRuntime.ts`、`codexCliRuntime.ts`），`process.ts` 原样复制；Claude 环境变量加固清单参照 OpenAgentCore（MIT）。nightly openbot（非商业许可）只借鉴设计，未复制代码。
 

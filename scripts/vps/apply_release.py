@@ -113,8 +113,9 @@ def health():
 
 
 def idle():
-    if health()['activeRuns'] != 0:
-        raise RuntimeError('Bot has active tasks; retry after they finish')
+    state = health()
+    if state['activeRuns'] != 0 or state.get('activeInstalls', 0) != 0:
+        raise RuntimeError('Bot has active tasks or installations; retry after they finish')
 
 
 def wait_for_health():
