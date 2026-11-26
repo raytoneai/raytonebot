@@ -1,5 +1,29 @@
 const AUTH_PREFIX = "/__agentcanvas/pi/auth";
 export const CONTROL_CSRF_HEADER = "x-raytonebot-csrf";
+const SESSION_EXPIRES_HEADER = "x-raytonebot-session-expires";
+
+function isDeveloperRequest(url: RequestInfo | URL, init?: RequestInit): boolean {
+  const raw = typeof url === "string" ? url : url instanceof URL ? url.toString() : url.url;
+  let parsed: URL;
+  try { parsed = new URL(raw, "http://localhost"); } catch { return false; }
+  const { pathname, searchParams } = parsed;
+  if (
+    pathname === "/__agentcanvas/pi/learning" || pathname.startsWith("/__agentcanvas/pi/learning/")
+    || pathname === "/__agentcanvas/pi/observer" || pathname.startsWith("/__agentcanvas/pi/observer/")
+    || /^\/__agentcanvas\/pi\/conversations\/observer(?::|%3A)/i.test(pathname)
+  ) return true;
+  if (["conversationId", "referencedConversationId"].some(key => {
+    const value = searchParams.get(key);
+    return value === "system:observer" || Boolean(value?.startsWith("observer:"));
+  })) return true;
+  if (pathname === "/__agentcanvas/pi/prompt" && typeof init?.body === "string") {
+    try {
+      const body = JSON.parse(init.body) as { botId?: unknown; conversationId?: unknown };
+      if (body.botId === "system:observer" || (typeof body.conversationId === "string" && body.conversationId.startsWith("observer:"))) return true;
+    } catch { /* Non-JSON bodies cannot identify an Observer run. */ }
+  }
+  return false;
+}
 export type ControlPlaneSessionState = {
   enabled: boolean;
   authenticated: boolean;
@@ -30,6 +54,7 @@ export class ControlPlaneSession {
   private ready: Promise<void> = Promise.resolve();
   private listeners = new Set<() => void>();
   private lifetime = new AbortController();
+  private developerLifetime = new AbortController();
   private expiry?: ReturnType<typeof setTimeout>;
   private fetcher: typeof fetch;
   constructor(fetcher: typeof fetch = (...args) => fetch(...args)) { this.fetcher = fetcher; }
@@ -39,6 +64,11 @@ export class ControlPlaneSession {
     this.state = { ...this.state, ...patch };
     for (const listener of this.listeners) listener();
   }
+  private scheduleExpiry(expiresAt: number) {
+    clearTimeout(this.expiry);
+    this.expiry = setTimeout(() => this.expire(), Math.max(1, Math.min(expiresAt - Date.now(), 2_147_483_647)));
+    this.expiry.unref?.();
+  }
   private invalidate(code: string) {
     if (!this.state.authenticated && this.state.code === code) return;
     this.generation++;
@@ -46,19 +76,32 @@ export class ControlPlaneSession {
     clearTimeout(this.expiry);
     this.lifetime.abort();
     this.lifetime = new AbortController();
+    this.developerLifetime.abort();
+    this.developerLifetime = new AbortController();
     this.publish({ authenticated: false, developerScope: false, expiresAt: undefined, code, epoch: this.state.epoch + 1 });
+  }
+  private expire(code = "control_session_expired") {
+    if (!this.state.authenticated && this.state.code === code) return;
+    const wasDeveloper = this.state.developerScope;
+    this.generation++;
+    this.csrfToken = undefined;
+    clearTimeout(this.expiry);
+    this.developerLifetime.abort();
+    this.developerLifetime = new AbortController();
+    this.publish({ authenticated: false, developerScope: false, expiresAt: undefined, code, epoch: this.state.epoch + (wasDeveloper ? 1 : 0) });
   }
   private accept(body: SessionReceipt, replace = false) {
     if (body.authenticated !== true || typeof body.csrfToken !== "string" || !body.csrfToken || !Number.isFinite(body.expiresAt) || body.expiresAt <= Date.now()) throw new Error("control_auth_required");
     const wasAuthenticated = this.state.authenticated;
     const revokedDeveloper = this.state.developerScope && body.developerScope !== true;
-    if (revokedDeveloper || replace) { this.lifetime.abort(); this.lifetime = new AbortController(); }
+    if (revokedDeveloper || replace) {
+      this.lifetime.abort(); this.lifetime = new AbortController();
+      this.developerLifetime.abort(); this.developerLifetime = new AbortController();
+    }
     this.csrfToken = body.csrfToken;
-    clearTimeout(this.expiry);
     this.publish({ authenticated: true, developerScope: body.developerScope === true, expiresAt: body.expiresAt, code: undefined,
       epoch: this.state.epoch + (!wasAuthenticated || revokedDeveloper || replace ? 1 : 0) });
-    this.expiry = setTimeout(() => this.invalidate("control_session_expired"), Math.min(body.expiresAt - Date.now(), 2_147_483_647));
-    this.expiry.unref?.();
+    this.scheduleExpiry(body.expiresAt);
   }
   initialize(secret?: string): Promise<void> {
     if (this.state.enabled) return this.ready;
@@ -77,7 +120,9 @@ export class ControlPlaneSession {
     const receipt = await response.json().catch(error => { if (generation !== this.generation) return undefined; throw error; });
     if (generation !== this.generation) return;
     if (!response.ok) throw new Error(receipt.code ?? "control_auth_required");
-    this.accept(receipt, path === "/exchange");
+    const headerExpires = Number(response.headers.get(SESSION_EXPIRES_HEADER));
+    const expiresAt = Number.isFinite(headerExpires) && headerExpires > receipt.expiresAt ? headerExpires : receipt.expiresAt;
+    this.accept({ ...receipt, expiresAt }, path === "/exchange");
   }
   /** Explicitly exchange a trusted cloud entry. Local hosts still require their one-time URL. */
   async authorizeTrustedEntry() { await this.ready; await this.sessionRequest("/exchange", {}); }
@@ -91,6 +136,7 @@ export class ControlPlaneSession {
   }
   clearPrivateViews() {
     this.generation++; this.lifetime.abort(); this.lifetime = new AbortController();
+    this.developerLifetime.abort(); this.developerLifetime = new AbortController();
     this.publish({ epoch: this.state.epoch + 1 });
   }
   async logout() {
@@ -104,19 +150,30 @@ export class ControlPlaneSession {
     if (!this.state.enabled) return fetcher(url, { ...init, credentials: "same-origin" });
     await this.ready;
     init.signal?.throwIfAborted();
-    if (this.state.expiresAt && this.state.expiresAt <= Date.now()) this.invalidate("control_session_expired");
+    if (this.state.expiresAt && this.state.expiresAt <= Date.now()) this.expire("control_session_expired");
     if (!this.state.authenticated) return Response.json({ error: this.state.code ?? "control_auth_required", code: this.state.code ?? "control_auth_required" }, { status: 401 });
     const headers = new Headers(init.headers);
     if (!["GET", "HEAD", "OPTIONS"].includes((init.method ?? "GET").toUpperCase())) headers.set(CONTROL_CSRF_HEADER, this.csrfToken!);
     const lifetime = this.lifetime.signal;
-    const response = await fetcher(url, { ...init, headers, credentials: "same-origin", signal: init.signal ? AbortSignal.any([init.signal, lifetime]) : lifetime });
-    if ((response.status === 401 || response.status === 403) && lifetime === this.lifetime.signal) {
+    const scopeSignal = isDeveloperRequest(url, init) ? this.developerLifetime.signal : lifetime;
+    const response = await fetcher(url, { ...init, headers, credentials: "same-origin", signal: init.signal ? AbortSignal.any([init.signal, scopeSignal]) : scopeSignal });
+    if (response.ok && lifetime === this.lifetime.signal && this.state.authenticated) {
+      const nextExpiresAt = Number(response.headers.get(SESSION_EXPIRES_HEADER));
+      if (Number.isFinite(nextExpiresAt) && nextExpiresAt > Date.now() && nextExpiresAt > (this.state.expiresAt ?? 0)) {
+        this.scheduleExpiry(nextExpiresAt);
+        this.publish({ expiresAt: nextExpiresAt });
+      }
+    } else if ((response.status === 401 || response.status === 403) && lifetime === this.lifetime.signal && this.state.authenticated) {
       const body = await response.clone().json().catch(() => ({}));
-      if (lifetime !== this.lifetime.signal) return response;
-      if (response.status === 401 || body.code === "control_csrf_invalid") this.invalidate(body.code ?? "control_auth_required");
+      if (lifetime !== this.lifetime.signal || !this.state.authenticated) return response;
+      if (response.status === 401) {
+        if (body.code === "control_session_expired") this.expire("control_session_expired");
+        else this.invalidate(body.code ?? "control_auth_required");
+      } else if (body.code === "control_csrf_invalid") this.invalidate(body.code);
       else if (body.code === "control_developer_required" && this.state.developerScope) {
         this.generation++;
         this.lifetime.abort(); this.lifetime = new AbortController();
+        this.developerLifetime.abort(); this.developerLifetime = new AbortController();
         this.publish({ developerScope: false, epoch: this.state.epoch + 1 });
       }
     }

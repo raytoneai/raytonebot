@@ -6,8 +6,8 @@ import type { OutputPanelItem } from "../agent-preview/outputframe/panelItem";
 import { controlPlaneCopy, controlPlaneMessage } from "../../i18n/copy/controlPlane";
 import { controlPlaneSession } from "../../runtime/controlPlaneSession";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { Brain, CalendarClock, Info, KeyRound, MessagesSquare, Palette, Plug, Server, ShieldCheck, X } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { BarChart3, Brain, CalendarClock, Info, KeyRound, MessagesSquare, Palette, Plug, Server, ShieldCheck, Terminal, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { featureText } from "../../i18n/copy/features.ts";
 import type { LearningSettings } from "../../runtime/useLearning";
 
@@ -63,6 +63,7 @@ export type SettingsDialogProps = {
   onCloseAutoFocus?: (event: Event) => void;
   /** Section shown when the dialog opens. */
   initialSection?: SettingsSectionId;
+  onSectionChange?: (section: SettingsSectionId) => void;
   initialBotId?: string;
   initialMemoryScope?: MemoryScope;
   project: AgentFrontendProject;
@@ -119,6 +120,15 @@ export function SettingsDialog(props: SettingsDialogProps) {
     finally { setAuthBusy(false); }
   };
   const [section, setSection] = useState<SectionId>(props.initialSection ?? "providers");
+  const initialSectionRef = useRef(props.initialSection);
+  initialSectionRef.current = props.initialSection;
+  const wasOpenRef = useRef(false);
+  const onSectionChangeRef = useRef(props.onSectionChange);
+  onSectionChangeRef.current = props.onSectionChange;
+  const selectSection = (next: SectionId) => {
+    setSection(next);
+    onSectionChangeRef.current?.(next);
+  };
   const navigationRef = useSettingsNavigation(props.open, section, locale);
   const [confirmClose, setConfirmClose] = useState(false);
   // Closing settings or changing sections keeps unsaved routine drafts for this page session.
@@ -139,12 +149,16 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const saving = editor.status === "saving";
   const requestOpenChange = (open: boolean) => {
     if (!open && saving) return;
-    if (!open && editor.dirty) { setSection("providers"); setConfirmClose(true); return; }
+    if (!open && editor.dirty) { selectSection("providers"); setConfirmClose(true); return; }
     props.onOpenChange(open);
   };
   useEffect(() => {
-    if (props.open) { setSection(props.initialSection ?? "providers"); setConfirmClose(false); }
-  }, [props.open, props.initialSection]);
+    if (props.open && !wasOpenRef.current) {
+      selectSection(initialSectionRef.current ?? "providers");
+      setConfirmClose(false);
+    }
+    wasOpenRef.current = props.open;
+  }, [props.open]);
   const nav: { id: SectionId; label: string; Icon: typeof Server }[] = [
     { id: "providers", label: t.nav.providers, Icon: Server },
     { id: "permissions", label: t.nav.permissions, Icon: ShieldCheck },
@@ -152,10 +166,10 @@ export function SettingsDialog(props: SettingsDialogProps) {
     ...(props.routines ? [{ id: "routines" as const, label: t.nav.routines, Icon: CalendarClock }] : []),
     ...(props.mcpServers || props.skills ? [{ id: "mcp" as const, label: props.skills ? (featureText(locale, "MCP & Skills")) : t.nav.mcp, Icon: Plug }] : []),
     ...(props.memories ? [{ id: "memory" as const, label: t.nav.memory, Icon: Brain }] : []),
-    ...(props.usage ? [{ id: "usage" as const, label: featureText(locale, "Model usage"), Icon: Info }] : []),
+    ...(props.usage ? [{ id: "usage" as const, label: featureText(locale, "Model usage"), Icon: BarChart3 }] : []),
     ...(props.vault ? [{ id: "vault" as const, label: vaultCopy[locale].nav, Icon: KeyRound }] : []),
     { id: "appearance", label: t.nav.appearance, Icon: Palette },
-    ...(props.learning || auth.enabled ? [{ id: "developer" as const, label: featureText(locale, "Developer"), Icon: Brain }] : []),
+    ...(props.learning || auth.enabled ? [{ id: "developer" as const, label: featureText(locale, "Developer"), Icon: Terminal }] : []),
     { id: "about", label: t.nav.about, Icon: Info },
   ];
 
@@ -170,7 +184,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               <Select
                 aria-label={t.title}
                 value={section}
-                onChange={(event) => setSection(event.currentTarget.value as SectionId)}
+                onChange={(event) => selectSection(event.currentTarget.value as SectionId)}
               >
                 {nav.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </Select>
@@ -182,7 +196,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
                 className="settings-rail-item"
                 data-group-start={id === "channels" || id === "appearance" || undefined}
                 aria-current={section === id ? "page" : undefined}
-                onClick={() => setSection(id)}
+                onClick={() => selectSection(id)}
               >
                 <Icon size={15} aria-hidden="true" />
                 {label}
@@ -219,7 +233,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
                   {!auth.authenticated ? <>
                     <p className="settings-note">{authCopy.reopen}</p>
                     <Button size="sm" disabled={authBusy} onClick={() => void authorize(() => controlPlaneSession.authorizeTrustedEntry())}>{authCopy.trustedEntry}</Button>
-                  </> : <div className="settings-provider-actions">
+                  </> : <div className="settings-provider-actions settings-vault-actions">
                     <Button size="sm" disabled={authBusy} onClick={() => void authorize(() => controlPlaneSession.changeDeveloperScope(!auth.developerScope))}>{auth.developerScope ? authCopy.revoke : authCopy.grant}</Button>
                     <Button size="sm" disabled={authBusy} onClick={() => void authorize(() => controlPlaneSession.logout())}>{authCopy.logout}</Button>
                   </div>}
@@ -236,7 +250,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               <p className="settings-note">{t.providers.saveScope}{props.runtime?.sandboxed ? ` ${t.providers.sandboxSaveScope}` : ""}</p>
               <div className="settings-save-actions">
                 <span className="settings-status" role="status" data-tone={editor.invalid || editor.status === "failed" || editor.status === "conflict" ? "error" : editor.status === "saved" ? "ok" : "muted"}>
-                  {editor.invalid ? `${editor.invalid.provider.label}：${editor.invalid.field === "modelOptions" ? (featureText(locale, "Check model options. Output cannot exceed the context window.")) : t.providers.validation[editor.invalid.field!]}`
+                  {editor.invalid ? `${editor.invalid.provider.label}${locale === "en" ? ": " : "："}${editor.invalid.field === "modelOptions" ? (featureText(locale, "Check model options. Output cannot exceed the context window.")) : t.providers.validation[editor.invalid.field!]}`
                     : editor.status === "failed" ? t.providers.saveFailed : editor.status === "conflict" ? t.providers.saveConflict
                     : saving ? t.providers.saving : confirmClose ? t.providers.unsavedClose : props.isRunning ? t.providers.runningHint
                     : editor.dirty ? t.providers.unsaved : editor.status === "saved" ? t.providers.saved : ""}

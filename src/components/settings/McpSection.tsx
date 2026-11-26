@@ -16,23 +16,27 @@ export function McpSection({ t, state }: { t: SettingsCopy; state: McpServersSta
       <p className="settings-note">{t.mcp.approvalNote} {t.mcp.codexNote}</p>
       {state.error ? <p className="settings-status" data-tone="error" role="status"><Dot />{t.mcp.loadFailed(state.error)}</p> : null}
       {state.servers?.length === 0 && !adding ? <p className="settings-note">{t.mcp.empty}</p> : null}
-      <div className="settings-list">
-        {(state.servers ?? []).map((server) => (
-          <McpRow
-            key={server.id}
-            t={t}
-            server={server}
-            state={state}
-            open={expanded === server.id}
-            onToggleOpen={() => setExpanded((current) => (current === server.id ? undefined : server.id))}
-          />
-        ))}
-        {adding ? <McpRow t={t} state={state} open onToggleOpen={() => setAdding(false)} onAdded={() => setAdding(false)} /> : null}
-      </div>
+      {(state.servers?.length ?? 0) > 0 || adding ? (
+        <div className="settings-list">
+          {(state.servers ?? []).map((server) => (
+            <McpRow
+              key={server.id}
+              t={t}
+              server={server}
+              state={state}
+              open={expanded === server.id}
+              onToggleOpen={() => setExpanded((current) => (current === server.id ? undefined : server.id))}
+            />
+          ))}
+          {adding ? <McpRow t={t} state={state} open onToggleOpen={() => setAdding(false)} onAdded={() => setAdding(false)} /> : null}
+        </div>
+      ) : null}
       {!adding ? (
-        <button type="button" className="settings-text-button" onClick={() => setAdding(true)}>
-          <Plus size={14} aria-hidden="true" />{t.mcp.add}
-        </button>
+        <div className="settings-provider-actions settings-vault-actions">
+          <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
+            <Plus size={14} aria-hidden="true" />{t.mcp.add}
+          </Button>
+        </div>
       ) : null}
     </>
   );

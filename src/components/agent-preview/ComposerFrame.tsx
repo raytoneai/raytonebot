@@ -138,7 +138,7 @@ export function ComposerFrame({
   const copy = useCopy();
   const { locale } = useLocale();
   const steerLabel = locale === "zh" ? "调整当前任务" : locale === "ja" ? "現在のタスクを調整" : "Adjust current task";
-  const { diagnostic, composerPlaceholder, composerDraft, composerOptions, composerFocus, stopStatus, composerQueue, welcomeGroup, composerMentions, composerActivity, onBrowseWorkspace, providerSelection, chatReferences, navigation } = useShellExtras();
+  const { diagnostic, composerPlaceholder, composerDraft, composerOptions, composerFocus, stopStatus, composerQueue, welcomeGroup, composerMentions, composerActivity, onBrowseWorkspace, providerSelection, chatReferences, navigation, setupNotice } = useShellExtras();
   const reduceMotion = useReducedMotion();
   const workingPersona = composerActivity?.persona;
   const activityCopy = composerActivityCopy[locale];
@@ -523,6 +523,14 @@ export function ComposerFrame({
             ))}
           </ol>
         </section>
+      ) : null}
+      {isWelcome && setupNotice ? (
+        <div className="composer-setup-notice" role="status">
+          <span>{setupNotice.message}</span>
+          <Button size="sm" variant="secondary" type="button" onClick={setupNotice.onAction}>
+            {setupNotice.actionLabel}
+          </Button>
+        </div>
       ) : null}
       <div className="composer-shell">
         <div className="composer-prompt-row">

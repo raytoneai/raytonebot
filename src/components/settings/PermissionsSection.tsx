@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { type SettingsCopy } from "../../i18n/copy/settings";
 import { useCopy } from "../../i18n/LocaleContext";
-import { AGENT_PRESETS } from "../../pi/harnessCatalog";
+import { AGENT_PRESETS, DEFAULT_BOT_NAMES } from "../../pi/harnessCatalog";
 import { clearApprovalMemory, type PiRuntimeState } from "../../pi/piClient";
 import { useBotNames } from "../shell/ShellExtras";
 import { Button } from "../ui";
@@ -106,7 +106,7 @@ function AlwaysAllowedList({ t, runtime }: { t: SettingsCopy; runtime?: PiRuntim
       {agents.map((preset) => (
         <div className="settings-row" key={preset.id}>
           <span className="settings-row-main">
-            <span className="settings-row-title"><strong>{botNames[preset.id]}</strong></span>
+            <span className="settings-row-title"><strong>{botNames[preset.id] ?? DEFAULT_BOT_NAMES[preset.id]}</strong></span>
             <span className="settings-row-sub">{granted[preset.id].join(", ")}</span>
             {pending === preset.id ? <span className="settings-row-sub" role="status">{t.permissions.alwaysClearing}</span> : null}
             {failed === preset.id ? <span className="settings-row-sub" role="alert">{t.permissions.alwaysClearFailed}</span> : null}
@@ -124,7 +124,7 @@ function WorkspaceList({ t, runtime }: { t: SettingsCopy; runtime?: PiRuntimeSta
   const botNames = useBotNames();
   const agents = runtime?.workspace?.agents ?? {};
   const rows: [string, string, string][] = [
-    ...AGENT_PRESETS.map((preset): [string, string, string] => [preset.id, botNames[preset.id], agents[preset.id] ?? runtime?.cwd ?? "—"]),
+    ...AGENT_PRESETS.map((preset): [string, string, string] => [preset.id, botNames[preset.id] ?? DEFAULT_BOT_NAMES[preset.id], agents[preset.id] ?? runtime?.cwd ?? "—"]),
     ...(runtime?.workspace?.shared ? [["shared", t.permissions.shared, runtime.workspace.shared] as [string, string, string]] : []),
   ];
   return (

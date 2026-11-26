@@ -68,7 +68,7 @@ export function taskRecovery(events: readonly AgentUXEvent[]): TaskRecovery | un
       : /vault.*(not found|not available|disabled|empty)|(?:no|missing) saved (login|credential)|凭据库.*(未|停|空)/i.test(message) ? "vault"
       : /log[ -]?in (required|first|to continue)|not logged in|sign[ -]?in required|请.*登录|尚未登录/i.test(message) ? "browser"
       : /^browser[_\.]/.test(tool) && connectionError ? "browser"
-      : event.type === "run.error" && /api[ _-]?key|model service|模型服务|authentication failed|invalid.*credential|unauthorized|invalid.*model|model.*not found|did not activate the selected model/i.test(message) ? "providers" : undefined;
+      : event.type === "run.error" && /api[ _-]?key|API キー|model service|模型服务|モデルサービス|authentication failed|invalid.*credential|unauthorized|invalid.*model|model.*not found|did not activate the selected model/i.test(message) ? "providers" : undefined;
     if (destination) return { kind: "configuration", id: event.id ?? `${event.runId}:${event.type}:${event.seq ?? i}`, runId: event.runId, destination };
   }
 }

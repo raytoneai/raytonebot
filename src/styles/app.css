@@ -8650,9 +8650,25 @@ button.inline-approval-choice:not(:disabled):hover { background: var(--surface-h
   font-size: clamp(24px, 2.4vw + 12px, 34px);
   line-height: 1.25;
   text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text-primary);
+}
+
+.composer-setup-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: var(--border-width) solid var(--border-subtle, var(--border-strong));
+  background: var(--surface-panel);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
 }
 
 /* Phones: the character sits above a centered, wrapping line instead of beside it. */

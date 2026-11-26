@@ -177,3 +177,237 @@ test("official installations require user CSRF, fixed input, and block new runti
     assert.equal((await (await user.request("/health")).json()).activeInstalls,0);
   } finally { await f.close(); }
 });
+
+test("local sessions slide TTL and refresh expiry headers and cookies while cloud sessions keep fixed TTL", async () => {
+  const local = await fixture({ ttl: 60_000 });
+  try {
+    const user = await local.login();
+    const initialExpires = Number(user.response.headers.get("x-raytonebot-session-expires"));
+    assert.equal(initialExpires, user.session.expiresAt);
+    assert.match(user.response.headers.get("set-cookie")!, /Max-Age=60\b/);
+
+    local.advance(40_000);
+    const active = await user.request("/bots");
+    assert.equal(active.status, 200);
+    const extendedExpires = Number(active.headers.get("x-raytonebot-session-expires"));
+    assert.equal(extendedExpires, initialExpires + 40_000);
+    assert.match(active.headers.get("set-cookie")!, /Max-Age=60\b/);
+
+    // Same timestamp does not emit a redundant Set-Cookie header.
+    const sameTick = await user.request("/bots");
+    assert.equal(sameTick.status, 200);
+    assert.equal(Number(sameTick.headers.get("x-raytonebot-session-expires")), extendedExpires);
+    assert.equal(sameTick.headers.get("set-cookie"), null);
+
+    // Still alive past original 60_000ms TTL because activity slid the deadline.
+    local.advance(30_000);
+    const sessionRes = await user.request("/auth/session");
+    assert.equal(sessionRes.status, 200);
+    const sessionBody = await sessionRes.json();
+    assert.equal(sessionBody.expiresAt, extendedExpires + 30_000);
+
+    // Idle past full TTL expires the session.
+    local.advance(60_001);
+    const expiredRes = await user.request("/bots");
+    assert.equal(expiredRes.status, 401);
+    assert.equal((await expiredRes.json()).code, "control_session_expired");
+  } finally { await local.close(); }
+
+  // Real-timer check: sliding renewal reschedules expiryTimer so timer does not fire at original TTL.
+  const timedRoot = mkdtempSync(join(tmpdir(), "rtb-control-timer-"));
+  const timedAuth = createControlPlaneAuth({ dataDir: join(timedRoot, "data"), sessionTtlMs: 140 });
+  const timedServer = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    if (url.pathname === "/__agentcanvas/pi/auth/exchange") {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(timedAuth.exchange(req, res, timedAuth.issueEntry(`http://127.0.0.1:${(timedServer.address() as { port: number }).port}`))));
+      return;
+    }
+    if (url.pathname === "/__agentcanvas/pi/ping") {
+      timedAuth.authorize(req, res);
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    res.statusCode = 404; res.end();
+  });
+  await new Promise<void>(resolve => timedServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const origin = `http://127.0.0.1:${(timedServer.address() as { port: number }).port}`;
+    const ex = await fetch(`${origin}/__agentcanvas/pi/auth/exchange`, { method: "POST", headers: { origin } });
+    const cookie = ex.headers.get("set-cookie")!.split(";")[0];
+    await new Promise(resolve => setTimeout(resolve, 90));
+    const ping = await fetch(`${origin}/__agentcanvas/pi/ping`, { headers: { origin, cookie } });
+    assert.equal(ping.status, 200);
+    await new Promise(resolve => setTimeout(resolve, 80)); // 170ms total > initial 140ms TTL
+    const stillAlive = await fetch(`${origin}/__agentcanvas/pi/ping`, { headers: { origin, cookie } });
+    assert.equal(stillAlive.status, 200);
+  } finally {
+    timedAuth.dispose();
+    timedServer.closeAllConnections();
+    await new Promise<void>(resolve => timedServer.close(() => resolve()));
+    rmSync(timedRoot, { recursive: true, force: true });
+  }
+
+  const cloud = await fixture({ ttl: 60_000, cloud: true });
+  try {
+    const user = await cloud.login();
+    const initialExpires = user.session.expiresAt;
+    cloud.advance(40_000);
+    const active = await user.request("/bots");
+    assert.equal(active.status, 200);
+    assert.equal(active.headers.get("x-raytonebot-session-expires"), null);
+    assert.equal(active.headers.get("set-cookie"), null);
+    assert.equal((await (await user.request("/auth/session")).json()).expiresAt, initialExpires);
+
+    cloud.advance(20_001);
+    const expiredRes = await user.request("/bots");
+    assert.equal(expiredRes.status, 401);
+    assert.equal((await expiredRes.json()).code, "control_session_expired");
+  } finally { await cloud.close(); }
+});
+
+test("natural expiry keeps active user streams open while closing developer streams and blocking new requests; logout and revoke close all matching streams", async () => {
+  const root = mkdtempSync(join(tmpdir(), "rtb-control-stream-"));
+  const streams = new Map<string, { res: import("node:http").ServerResponse; ended: boolean }>();
+  const auth = createControlPlaneAuth({ dataDir: join(root, "data"), sessionTtlMs: 120 });
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    try {
+      if (url.pathname === "/__agentcanvas/pi/auth/exchange") {
+        let raw = "";
+        req.on("data", c => { raw += c; });
+        req.on("end", () => {
+          const secret = JSON.parse(raw || "{}").secret;
+          res.setHeader("content-type", "application/json");
+          res.end(JSON.stringify(auth.exchange(req, res, secret)));
+        });
+        return;
+      }
+      if (url.pathname === "/__agentcanvas/pi/auth/developer/grant") {
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(auth.changeDeveloper(req, true, res)));
+        return;
+      }
+      if (url.pathname === "/__agentcanvas/pi/auth/developer/revoke") {
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(auth.changeDeveloper(req, false, res)));
+        return;
+      }
+      if (url.pathname === "/__agentcanvas/pi/auth/logout") {
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(auth.logout(req, res)));
+        return;
+      }
+      if (url.pathname === "/__agentcanvas/pi/stream-user") {
+        auth.authorize(req, res, false);
+        res.statusCode = 200;
+        res.setHeader("content-type", "application/x-ndjson");
+        res.flushHeaders();
+        res.write("chunk1\n");
+        const entry = { res, ended: false };
+        res.on("close", () => { entry.ended = true; });
+        streams.set("user", entry);
+        return;
+      }
+      if (url.pathname === "/__agentcanvas/pi/stream-dev") {
+        auth.authorize(req, res, true);
+        res.statusCode = 200;
+        res.setHeader("content-type", "application/x-ndjson");
+        res.flushHeaders();
+        res.write("dev1\n");
+        const entry = { res, ended: false };
+        res.on("close", () => { entry.ended = true; });
+        streams.set("dev", entry);
+        return;
+      }
+      if (url.pathname === "/__agentcanvas/pi/slow-mutation") {
+        auth.authorize(req, res, false);
+        // Uncommitted response (!res.headersSent) waiting on body.
+        req.on("data", () => {});
+        return;
+      }
+      if (url.pathname === "/__agentcanvas/pi/ping") {
+        auth.authorize(req, res, false);
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+      res.statusCode = 404; res.end();
+    } catch (err: any) {
+      if (!res.headersSent) {
+        res.statusCode = err?.status ?? 500;
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ code: err?.code ?? "error" }));
+      }
+    }
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`, base = `${origin}/__agentcanvas/pi`;
+  const login = async () => {
+    const secret = auth.issueEntry(origin);
+    const ex = await fetch(`${base}/auth/exchange`, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ secret }) });
+    const body = await ex.json();
+    const headers = { origin, cookie: ex.headers.get("set-cookie")!.split(";")[0], "x-raytonebot-csrf": body.csrfToken, "content-type": "application/json" };
+    await fetch(`${base}/auth/developer/grant`, { method: "POST", headers });
+    return headers;
+  };
+  try {
+    // 1. Natural expiry: user stream stays open, dev stream closes, uncommitted slow mutation gets 401, new request gets 401.
+    const h1 = await login();
+    const userStream = await fetch(`${base}/stream-user`, { headers: h1 });
+    assert.equal(userStream.status, 200);
+    const devStream = await fetch(`${base}/stream-dev`, { headers: h1 });
+    assert.equal(devStream.status, 200);
+    const uncommittedPromise = new Promise<number>((resolve, reject) => {
+      const req = httpRequest(`${base}/slow-mutation`, { method: "POST", headers: { ...h1, "content-length": 10 } }, res => { res.resume(); res.on("end", () => resolve(res.statusCode!)); });
+      req.on("error", reject);
+      req.write("a");
+    });
+    // Wait for natural expiryTimer (~120ms).
+    await new Promise(resolve => setTimeout(resolve, 180));
+    assert.equal(await uncommittedPromise, 401);
+    assert.equal(streams.get("dev")!.res.writableEnded, true);
+    await devStream.text();
+    assert.equal(streams.get("user")!.res.writableEnded, false);
+    assert.equal((await fetch(`${base}/ping`, { headers: h1 })).status, 401);
+    streams.get("user")!.res.write("chunk2\n");
+    streams.get("user")!.res.end();
+    assert.equal(await userStream.text(), "chunk1\nchunk2\n");
+
+    // 2. Explicit developer/revoke immediately closes active developer stream while keeping user stream open.
+    const h2 = await login();
+    const userStream2 = await fetch(`${base}/stream-user`, { headers: h2 });
+    const devStream2 = await fetch(`${base}/stream-dev`, { headers: h2 });
+    assert.equal((await fetch(`${base}/auth/developer/revoke`, { method: "POST", headers: h2 })).status, 200);
+    assert.equal(streams.get("dev")!.res.writableEnded, true);
+    await devStream2.text();
+    assert.equal(streams.get("user")!.res.writableEnded, false);
+
+    // 3. Explicit logout immediately closes active user stream too.
+    assert.equal((await fetch(`${base}/auth/logout`, { method: "POST", headers: h2 })).status, 200);
+    assert.equal(streams.get("user")!.res.writableEnded, true);
+    await userStream2.text();
+  } finally {
+    auth.dispose();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("audit log classifies memories, approvals, and steer routes accurately instead of unknown", async () => {
+  const f = await fixture();
+  try {
+    const user = await f.login();
+    await user.request("/memories");
+    await user.request("/approvals/clear", { method: "POST", body: "{}" });
+    await user.request("/steer", { method: "POST", body: "{}" });
+    const entries = readFileSync(join(f.auth.root, "authorization.jsonl"), "utf8")
+      .trim().split("\n").map(line => JSON.parse(line) as { route: string; reason: string });
+    for (const expected of ["memories", "approvals", "steer"]) {
+      assert.ok(entries.some(e => e.route === expected && e.reason === "session_valid"), `expected route ${expected}`);
+    }
+    assert.equal(entries.filter(e => e.route === "unknown").length, 0);
+  } finally { await f.close(); }
+});

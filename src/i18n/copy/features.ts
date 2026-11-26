@@ -1292,6 +1292,26 @@ export const featureCopy = {
   "File previews show captured delivery contents when selected; current workspace files remain live.": {
     "zh": "选中交付版本时预览保存的内容；当前工作区文件仍会显示最新内容。",
     "ja": "納品バージョンを選ぶと保存時の内容を表示し、現在のワークスペースファイルは最新内容を表示します。"
+  },
+  "Set up an API key for {provider} to start chatting.": {
+    "zh": "请先为 {provider} 配置 API 密钥，即可开始对话。",
+    "ja": "会話を始めるには、{provider} の API キーを設定してください。"
+  },
+  "Configure model service": {
+    "zh": "配置模型服务",
+    "ja": "モデルサービスを設定"
+  },
+  "No API key for {target}. Enter it in Model service settings.": {
+    "zh": "未配置 {target} 的 API 密钥，请在模型服务设置中填写。",
+    "ja": "{target} の API キーが設定されていません。モデルサービス設定で入力してください。"
+  },
+  "{target} API key is not set. Enter it in Model service settings, or set {envVar} on the server.": {
+    "zh": "未配置 {target} 的 API 密钥，请在模型服务设置中填写，或在服务端设置 {envVar}。",
+    "ja": "{target} の API キーが設定されていません。モデルサービス設定で入力するか、サーバーで {envVar} を設定してください。"
+  },
+  "The configured model service has no API key.": {
+    "zh": "当前模型服务未配置 API 密钥，请在模型服务设置中填写。",
+    "ja": "設定されているモデルサービスに API キーがありません。モデルサービス設定で入力してください。"
   }
 } satisfies Record<string, Record<Exclude<AppLocale, "en">, string>>;
 
@@ -1311,8 +1331,23 @@ export function isGroupRosterTitle(title: string, names: readonly string[]): boo
 /** Localize known application errors; retain unknown service diagnostics verbatim. */
 export function featureError(locale: AppLocale, error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  const key = message === "installer_busy"
+  const noKeyMatch = message.match(/^(?:No|Missing) API key(?: found)? for (.+?)\.?$/i);
+  if (noKeyMatch?.[1]?.trim()) {
+    return featureText(locale, "No API key for {target}. Enter it in Model service settings.", { target: noKeyMatch[1].trim() });
+  }
+  const notSetMatch = message.match(/^(.+?) API key is not set\.(?:\s*Enter it in settings(?:,\s*or set (.+?) on the server)?\.?)?$/i);
+  if (notSetMatch?.[1]?.trim()) {
+    const target = notSetMatch[1].trim();
+    const envVar = notSetMatch[2]?.trim();
+    return envVar && envVar.toLowerCase() !== "its key"
+      ? featureText(locale, "{target} API key is not set. Enter it in Model service settings, or set {envVar} on the server.", { target, envVar })
+      : featureText(locale, "No API key for {target}. Enter it in Model service settings.", { target });
+  }
+  const normalizedKey = /^(?:No API key|Missing API key|API key (?:is )?(?:missing|not set))\.?$/i.test(message)
+    ? "The configured model service has no API key."
+    : message;
+  const key = normalizedKey === "installer_busy"
     ? "Agent installation is in progress. Retry after it finishes."
-    : Object.hasOwn(featureCopy, message) ? message : Object.entries(featureCopy).find(([, text]) => text.zh === message)?.[0];
+    : Object.hasOwn(featureCopy, normalizedKey) ? normalizedKey : Object.entries(featureCopy).find(([, text]) => text.zh === normalizedKey)?.[0];
   return key ? featureText(locale, key as keyof typeof featureCopy) : message;
 }

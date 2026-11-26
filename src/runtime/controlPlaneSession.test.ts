@@ -23,6 +23,24 @@ test("one-time fragment is removed from the current history entry before exchang
   assert.equal(JSON.stringify(session.getSnapshot()).includes("test-once"), false);
 });
 
+test("password login's empty fragment explicitly exchanges the trusted cloud cookie", async () => {
+  let cleared = false;
+  const entry = consumeControlPlaneEntry({ href: "https://test.example/#control-plane=" }, {
+    state: null, replaceState(_state, _title, url) { assert.equal(url, "/"); cleared = true; },
+  });
+  assert.equal(entry, "");
+  const session = new ControlPlaneSession(async (url, init) => {
+    assert.equal(cleared, true);
+    assert.equal(url, "/__agentcanvas/pi/auth/exchange");
+    assert.equal(init?.method, "POST");
+    assert.deepEqual(JSON.parse(String(init?.body)), { secret: "" });
+    return Response.json(receipt());
+  });
+  await session.initialize(entry);
+  assert.equal(session.getSnapshot().authenticated, true);
+  assert.equal(session.getSnapshot().developerScope, false);
+});
+
 test("requests wait for startup exchange and attach cookie and write CSRF without replay", async () => {
   let finish!: (response: Response) => void;
   const calls: { url: string; init?: RequestInit }[] = [];
@@ -57,24 +75,67 @@ test("anonymous initialization does not exchange or issue credentials and blocks
   assert.deepEqual(calls, ["/__agentcanvas/pi/auth/session"]);
 });
 
-test("expired authentication cancels active streams, prevents writes and never exchanges automatically", async () => {
+test("expired authentication keeps active user streams open, aborts developer views/streams, prevents writes and never exchanges automatically", async () => {
   const calls: string[] = [];
-  let streamSignal: AbortSignal | undefined;
+  let userStreamSignal: AbortSignal | undefined;
+  let devStreamSignal: AbortSignal | undefined;
   const session = new ControlPlaneSession(async (url, init) => {
     calls.push(String(url));
-    if (calls.length === 1) return Response.json(receipt());
-    if (String(url).endsWith("/live")) { streamSignal = init?.signal ?? undefined; return new Response("event"); }
+    if (calls.length === 1) return Response.json(receipt(true));
+    if (String(url).endsWith("/conversations/c1/live")) { userStreamSignal = init?.signal ?? undefined; return new Response("event"); }
+    if (String(url).endsWith("/conversations/observer:run/live")) { devStreamSignal = init?.signal ?? undefined; return new Response("dev"); }
     return Response.json({ code: "control_session_expired" }, { status: 401 });
   });
   await session.initialize();
-  await session.request("/__agentcanvas/pi/live");
+  const epochBefore = session.getSnapshot().epoch;
+  await session.request("/__agentcanvas/pi/conversations/c1/live");
+  await session.request("/__agentcanvas/pi/conversations/observer:run/live");
   await session.request("/__agentcanvas/pi/config", { method: "POST" });
-  assert.equal(streamSignal?.aborted, true);
+  assert.equal(userStreamSignal?.aborted, false);
+  assert.equal(devStreamSignal?.aborted, true);
+  assert.ok(session.getSnapshot().epoch > epochBefore, "expiry clears developer views when developerScope was active");
   assert.equal(session.getSnapshot().authenticated, false);
+  assert.equal(session.getSnapshot().developerScope, false);
   assert.equal(session.getSnapshot().code, "control_session_expired");
   const result = await session.request("/__agentcanvas/pi/config", { method: "POST" });
   assert.equal(result.status, 401);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
+
+  // User-only session expiry does not bump epoch or abort active user streams, while blocking new writes.
+  const userOnly = new ControlPlaneSession(async (url, init) => {
+    if (String(url).endsWith("/session")) return Response.json(receipt(false));
+    if (String(url).endsWith("/live")) { userStreamSignal = init?.signal ?? undefined; return new Response("event"); }
+    return Response.json({ code: "control_session_expired" }, { status: 401 });
+  });
+  await userOnly.initialize();
+  const userEpoch = userOnly.getSnapshot().epoch;
+  await userOnly.request("/__agentcanvas/pi/live");
+  await userOnly.request("/__agentcanvas/pi/config", { method: "POST" });
+  assert.equal(userStreamSignal?.aborted, false);
+  assert.equal(userOnly.getSnapshot().epoch, userEpoch);
+  assert.equal(userOnly.getSnapshot().authenticated, false);
+  assert.equal((await userOnly.request("/__agentcanvas/pi/config", { method: "POST" })).status, 401);
+});
+
+test("sliding x-raytonebot-session-expires header extends expiry and reschedules timer without remounting", async () => {
+  const initialExpiry = Date.now() + 80;
+  const extendedExpiry = Date.now() + 300;
+  let calls = 0;
+  const session = new ControlPlaneSession(async () => {
+    calls++;
+    if (calls === 1) return Response.json({ authenticated: true, csrfToken: "test-csrf", expiresAt: initialExpiry, developerScope: false });
+    return Response.json({ ok: true }, { headers: { "x-raytonebot-session-expires": String(extendedExpiry) } });
+  });
+  await session.initialize();
+  const epochBefore = session.getSnapshot().epoch;
+  assert.equal(session.getSnapshot().expiresAt, initialExpiry);
+  await session.request("/__agentcanvas/pi/bots");
+  assert.equal(session.getSnapshot().expiresAt, extendedExpiry);
+  assert.equal(session.getSnapshot().epoch, epochBefore);
+  // Wait past the initial 80ms expiry; rescheduled timer must keep session authenticated.
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(session.getSnapshot().authenticated, true);
+  assert.equal(session.getSnapshot().expiresAt, extendedExpiry);
 });
 
 test("developer scope requires an explicit action and revoke removes it; logout does not log back in", async () => {

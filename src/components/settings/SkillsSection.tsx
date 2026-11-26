@@ -62,7 +62,7 @@ export function SkillsSection({ state }: { state: SkillsState }) {
       </div> : null}
       {editing ? <SkillEditor key={editId} skill={editing === "new" ? undefined : editing} state={state} onClose={() => setEditing(undefined)} /> : null}
       <div className="settings-provider-actions settings-vault-actions">
-        <Button size="sm" variant="ghost" disabled={busy || Boolean(editing) || !state.state || state.state.skills.length >= SKILL_COUNT_LIMIT}
+        <Button size="sm" variant="secondary" disabled={busy || Boolean(editing) || !state.state || state.state.skills.length >= SKILL_COUNT_LIMIT}
           onClick={() => { setEditing("new"); setConfirming(undefined); }}><Plus size={14} aria-hidden="true" />{c.add}</Button>
         {state.error ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => void state.refresh()}>{c.refresh}</Button> : null}
       </div>

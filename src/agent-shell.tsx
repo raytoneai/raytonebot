@@ -239,6 +239,8 @@ export function AgentApp() {
   ]);
   const [activePiConversationId, setActivePiConversationId] = useState(() => piConversations[0].id);
   const composer = useComposerDrafts();
+  const composerDraftsRef = useRef(composer.drafts);
+  composerDraftsRef.current = composer.drafts;
   const [composerFocus, setComposerFocus] = useState<string>();
   const navigatedRef = useRef(false);
   const conversationRuns = useConversationRuns();
@@ -267,6 +269,7 @@ export function AgentApp() {
   /** Mounted from the first open on, so later opens and closes keep their animation. */
   const [settingsMounted, setSettingsMounted] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId>("providers");
+  const [activeSettingsSection, setActiveSettingsSection] = useState<SettingsSectionId>("providers");
   const [settingsBotId, setSettingsBotId] = useState<string>();
   const openSettings = (section: SettingsSectionId = "providers", botId?: string) => {
     settingsFromDrawer.current = drawerOpen;
@@ -274,6 +277,7 @@ export function AgentApp() {
     setSettingsMounted(true);
     setDrawerOpen(false);
     setSettingsSection(section);
+    setActiveSettingsSection(section);
     setSettingsBotId(botId);
     setSettingsOpen(true);
   };
@@ -396,14 +400,14 @@ export function AgentApp() {
     const config = piRuntimeConfigurationForProvider(defaultProviderConnection(configuredProject));
     return config.providerDefinition && config.model ? { definition: config.providerDefinition, model: config.model } : undefined;
   }, [configuredProject]);
-  const imChannels = useImChannels(settingsOpen && Boolean(piRuntimeState), channelModel);
-  const routines = useRoutines(settingsOpen && Boolean(piRuntimeState));
-  const mcpServers = useMcpServers((settingsOpen || Boolean(botDraft)) && Boolean(piRuntimeState));
-  const memories = useMemories(settingsOpen && Boolean(piRuntimeState));
-  const skills = useSkills((settingsOpen || Boolean(botDraft)) && Boolean(piRuntimeState));
-  const learning = useLearning(settingsOpen && Boolean(piRuntimeState), !controlAuth.enabled || controlAuth.authenticated && controlAuth.developerScope);
-  const usage = useUsage(settingsOpen && Boolean(piRuntimeState));
-  const vault = useVault(settingsOpen && Boolean(piRuntimeState));
+  const imChannels = useImChannels(settingsOpen && activeSettingsSection === "channels" && Boolean(piRuntimeState), channelModel);
+  const routines = useRoutines(settingsOpen && activeSettingsSection === "routines" && Boolean(piRuntimeState));
+  const mcpServers = useMcpServers(((settingsOpen && activeSettingsSection === "mcp") || Boolean(botDraft)) && Boolean(piRuntimeState));
+  const memories = useMemories(settingsOpen && activeSettingsSection === "memory" && Boolean(piRuntimeState));
+  const skills = useSkills(((settingsOpen && activeSettingsSection === "mcp") || Boolean(botDraft)) && Boolean(piRuntimeState));
+  const learning = useLearning(settingsOpen && activeSettingsSection === "developer" && Boolean(piRuntimeState), !controlAuth.enabled || controlAuth.authenticated && controlAuth.developerScope);
+  const usage = useUsage(settingsOpen && activeSettingsSection === "usage" && Boolean(piRuntimeState));
+  const vault = useVault(settingsOpen && activeSettingsSection === "vault" && Boolean(piRuntimeState));
   /** A routine's conversation opened from settings before this page has listed it. */
   const [pendingOpen, setPendingOpen] = useState<string>();
   const navigationRequest = useRef(0);
@@ -994,10 +998,11 @@ export function AgentApp() {
         reattach = true;
       } else {
         const message = featureError(locale, error instanceof Error ? error : "Pi runtime failed.");
-        // Include the prompt only if this turn emitted no events; otherwise the transcript already contains it.
+        const draftStillMatches = !queued && composerDraftsRef.current[conversationId]?.prompt.trim() === normalizedPrompt;
+        // Include the prompt only if this turn emitted no events and the exact prompt is not already in the composer draft.
         const errorEvents = piErrorTurnEvents({
           message,
-          prompt: stream.current.events.length === turnStartEventCount ? normalizedPrompt : undefined,
+          prompt: stream.current.events.length === turnStartEventCount && !draftStillMatches ? normalizedPrompt : undefined,
           runId,
         });
         stream.replace(appendPiConversationEvents(stream.current, errorEvents));
@@ -1511,7 +1516,27 @@ export function AgentApp() {
       finally { setBotSaving(false); }
     },
   } : undefined;
+  const providerSettingsReady = Boolean(savedProviderSettings);
+  const activeProvider = activeModel.provider;
+  const needsProviderKeySetup = Boolean(piRuntimeState)
+    && !streamId
+    && !activeObserver
+    && !isGroupConversation(activePiConversation)
+    && !(controlAuth.enabled && !controlAuth.authenticated)
+    && providerSettingsReady
+    && settingsUseProvider(activeModel.settings)
+    && Boolean(activeProvider?.enabled)
+    && Boolean(activeProvider && activeProvider.auth.mode !== "none")
+    && !savedProviderSettings?.credentials?.[activeProvider!.id]
+    && !sessionKeys[activeProvider!.id]?.trim()
+    && !(activeProvider!.auth.mode === "env" && activeProvider!.auth.envVar && piRuntimeState?.envKeys?.includes(activeProvider!.auth.envVar));
+  const setupNotice = needsProviderKeySetup && activeProvider ? {
+    message: featureText(locale, "Set up an API key for {provider} to start chatting.", { provider: activeProvider.label }),
+    actionLabel: featureText(locale, "Configure model service"),
+    onAction: () => openSettings("providers"),
+  } : undefined;
   const shellExtras: ShellExtras = {
+    setupNotice,
     taskRecovery: recovery,
     artifactCatalog: streamId ? undefined : { conversationId: activePiConversationId, conversationTitle: activePiConversation.title,
       timestamps: artifactTimes, openSource: entry => openStoredConversation(entry.conversationId, { artifactId: entry.artifactId }) },
@@ -1914,6 +1939,7 @@ export function AgentApp() {
                 if (trigger) { event.preventDefault(); trigger.focus({ preventScroll: true }); }
               }}
               initialSection={settingsSection}
+              onSectionChange={setActiveSettingsSection}
               initialBotId={settingsBotId}
               initialMemoryScope={settingsBotId ? { kind: "bot", id: settingsBotId } : undefined}
             project={activeProject}

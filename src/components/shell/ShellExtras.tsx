@@ -97,6 +97,8 @@ export type ShellExtras = {
   transcriptTarget?: { textId: string; nonce: string };
   /** Composer placeholder naming the current agent. */
   composerPlaceholder?: string;
+  /** Welcome onboarding prompt when the active model service still needs an API key. */
+  setupNotice?: { message: string; actionLabel: string; onAction: () => void };
   /** One model-menu choice is one host transaction; legacy previews keep their callbacks. */
   providerSelection?: { onChange: (providerId: ProviderConnectionId, model: string) => void; error?: string;
     selected?: { providerId: string; model: string } };

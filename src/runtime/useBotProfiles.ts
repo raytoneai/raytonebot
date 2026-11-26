@@ -54,7 +54,7 @@ function subscribe(notify: () => void) {
     const storage = (event: StorageEvent) => { if (event.key === BOT_PROFILES_KEY) load(); };
     window.addEventListener("focus", load);
     window.addEventListener("storage", storage);
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") load(); }, 3_000);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") load(); }, 30_000);
     stopWatching = () => { clearInterval(timer); window.removeEventListener("focus", load); window.removeEventListener("storage", storage); };
     load();
   }
