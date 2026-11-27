@@ -9,7 +9,6 @@ import { project } from "./exported-project";
 // Split by unicode-range: only the subsets a page uses are downloaded (Latin, about 45 KB).
 import "@fontsource-variable/ibm-plex-sans/wght.css";
 import "./styles/app.css";
-import "./styles/agentmatrix.css";
 
 let entry = consumeControlPlaneEntry(window.location, window.history);
 const root = createRoot(document.getElementById("root")!);

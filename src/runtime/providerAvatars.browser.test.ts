@@ -21,7 +21,7 @@ test('provider avatars use the existing editor, interruptible live states and re
           import {BotEditor} from '/src/components/shell/BotEditor.tsx';
           import {LocaleProvider} from '/src/i18n/LocaleContext.tsx';
           import {DEFAULT_BOTS} from '/src/runtime/botAppearance.ts';
-          import '/src/styles/app.css'; import '/src/styles/agentmatrix.css';
+          import '/src/styles/app.css';
           function Probe(){
             const [draft,onChange]=useState({id:'assistant',presetId:'assistant',name:'Preview',appearance:DEFAULT_BOTS.woman});
             return h(BotEditor,{draft,onChange,creating:false,onSave(){},onClose(){}});

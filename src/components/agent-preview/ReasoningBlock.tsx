@@ -90,7 +90,7 @@ export function ReasoningBlock({
         onClick={toggleOpen}
         aria-expanded={canToggleSummary ? open : undefined}
       >
-        <ReasoningIndicator motion={project.theme.motion.reasoning} active={running} />
+        <ReasoningIndicator motion={project.theme.motion.reasoning} active={running} stylePreset={project.theme.stylePreset} />
         {showTextMotion ? (
           <ShimmerText className="reasoning-title" text={copy.reasoning.thinking} />
         ) : (
@@ -178,19 +178,28 @@ const ORB_STATE_FOR_MOTION: Record<string, OrbState> = {
   "orb-m2": "shaping",
 };
 
-export function ReasoningIndicator({ motion, active = true }: { motion: AgentFrontendProject["theme"]["motion"]["reasoning"]; active?: boolean }) {
-  // Both indicators are always rendered inside one grid slot; CSS shows exactly
-  // one per preset style. Under the "illustrated" style the real ThinkingOrb
-  // (thinking-orbs canvas) replaces the classic glyph — a pure visual swap, no
-  // state threading and no change to the reasoning data/logic.
+export function ReasoningIndicator({
+  motion,
+  active = true,
+  stylePreset = "native",
+}: {
+  motion: AgentFrontendProject["theme"]["motion"]["reasoning"];
+  active?: boolean;
+  stylePreset?: AgentFrontendProject["theme"]["stylePreset"];
+}) {
+  // Only mount ThinkingOrb (thinking-orbs canvas + MutationObserver/matchMedia)
+  // under the "illustrated" style preset so "native" mode stays canvas-free.
   return (
     <span className="reasoning-indicator-slot" aria-hidden="true">
-      <span className="reasoning-orb" data-variant={motion}>
-        <ThinkingOrb state={ORB_STATE_FOR_MOTION[motion] ?? "working"} size={20} theme="auto" paused={!active} />
-      </span>
-      <span className="reasoning-classic">
-        <ClassicReasoningIndicator motion={motion} active={active} />
-      </span>
+      {stylePreset === "illustrated" ? (
+        <span className="reasoning-orb" data-variant={motion}>
+          <ThinkingOrb state={ORB_STATE_FOR_MOTION[motion] ?? "working"} size={20} theme="auto" paused={!active} />
+        </span>
+      ) : (
+        <span className="reasoning-classic">
+          <ClassicReasoningIndicator motion={motion} active={active} />
+        </span>
+      )}
     </span>
   );
 }

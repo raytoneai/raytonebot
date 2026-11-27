@@ -27,7 +27,6 @@ test("provider picker supports search, local logos, keyboard adding and draft sa
           import { applyTheme } from '/src/theme/applyTheme.ts';
           import { themeTokens } from '/src/theme/themeTokens.ts';
           import '/src/styles/app.css';
-          import '/src/styles/agentmatrix.css';
           const params = new URLSearchParams(location.search);
           const theme = params.get('theme') || 'soft-glass';
           applyTheme(themeTokens[theme]);

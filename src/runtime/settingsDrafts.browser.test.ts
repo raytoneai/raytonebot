@@ -27,7 +27,6 @@ test("settings navigation preserves non-secret editor drafts", { skip: !findHead
           import { LocaleProvider } from '/src/i18n/LocaleContext.tsx';
           import { project } from '/src/exported-project.ts';
           import '/src/styles/app.css';
-          import '/src/styles/agentmatrix.css';
           function Probe() {
             const [open, setOpen] = useState(true);
             const [scope, setScope] = useState();

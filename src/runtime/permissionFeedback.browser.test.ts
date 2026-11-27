@@ -21,7 +21,7 @@ test("always-allowed reset reports pending/failure and only removes confirmed gr
           import { PermissionsSection } from '/src/components/settings/PermissionsSection.tsx';
           import { LocaleProvider } from '/src/i18n/LocaleContext.tsx';
           import { settingsCopy } from '/src/i18n/copy/settings.ts';
-          import '/src/styles/app.css'; import '/src/styles/agentmatrix.css';
+          import '/src/styles/app.css';
           function Probe() {
             const [allowed, setAllowed] = useState({ assistant: ['read_file'], planner: ['search'] });
             const [mounted, setMounted] = useState(true);

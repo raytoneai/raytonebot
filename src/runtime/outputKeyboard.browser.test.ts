@@ -38,7 +38,6 @@ test("expanded Output keeps keyboard access to sandbox HTML and native forms", {
             import { project } from '/src/exported-project.ts';
             import { useConversationNavigation } from '/src/runtime/useConversationNavigation.ts';
             import '/src/styles/app.css';
-            import '/src/styles/agentmatrix.css';
             const fullscreen = new URLSearchParams(location.search).has('fullscreen');
             const navigation = new URLSearchParams(location.search).has('navigation');
             const config = { ...project, output: { ...project.output, source: 'workspace' } };
