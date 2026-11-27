@@ -256,6 +256,7 @@ export function AgentApp() {
   const [followProblems, setFollowProblems] = useState<Record<string, HistoryNotice | undefined>>({});
   const [historyListFailed, setHistoryListFailed] = useState(false);
   const summaryRequest = useRef(0);
+  const syncStoredInFlight = useRef<Promise<void> | undefined>(undefined);
   const [sourceNotice, setSourceNotice] = useState<{ conversationId: string; message: string }>();
   const [agentSettings, setAgentSettings] = useState<AgentSettings>(loadAgentSettings);
   const [runOutcome, setRunOutcome] = useState<RunOutcomeFace>();
@@ -299,6 +300,7 @@ export function AgentApp() {
     return () => {
       componentMountedRef.current = false;
       summaryRequest.current++;
+      syncStoredInFlight.current = undefined;
     };
   }, []);
   const storedRunIds = useRef(new Map<string, Set<string>>());
@@ -592,8 +594,12 @@ export function AgentApp() {
   // the sidebar at once; their transcripts load when opened.
   const syncStoredConversations = () => {
     if (!componentMountedRef.current) return;
+    if (devtoolsRequested() || new URLSearchParams(window.location.search).get("stream")?.trim()) return;
+    const auth = controlPlaneSession.getSnapshot();
+    if (auth.enabled && !auth.authenticated) return;
+    if (syncStoredInFlight.current) return syncStoredInFlight.current;
     const request = ++summaryRequest.current;
-    return listStoredConversations()
+    const pending = listStoredConversations()
     .then(({ conversations: stored, unreadable }) => {
       if (!componentMountedRef.current || request !== summaryRequest.current) return;
       setHistoryListFailed(unreadable.length > 0);
@@ -617,11 +623,15 @@ export function AgentApp() {
       // wait is cleared by its own stream, a finished one's here.
       conversationRuns.reconcileAwaiting(stored);
     })
-    .catch(() => { if (componentMountedRef.current && request === summaryRequest.current) setHistoryListFailed(true); });
+    .catch(() => { if (componentMountedRef.current && request === summaryRequest.current) setHistoryListFailed(true); })
+    .finally(() => { if (syncStoredInFlight.current === pending) syncStoredInFlight.current = undefined; });
+    syncStoredInFlight.current = pending;
+    return pending;
   };
   const syncStoredRef = useRef(syncStoredConversations);
   syncStoredRef.current = syncStoredConversations;
   useEffect(() => {
+    if (devtoolsRequested() || new URLSearchParams(window.location.search).get("stream")?.trim()) return;
     void syncStoredRef.current();
     // While the page is open, runs the host starts on its own appear within a quarter minute.
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void syncStoredRef.current(); }, 15_000);
@@ -1765,10 +1775,12 @@ export function AgentApp() {
     <AgentPersonaProvider persona={persona}>
     <ShellExtrasProvider value={shellExtras}>
     <div className="exported-shell">
-      {controlAuth.enabled && !controlAuth.authenticated ? <div role="alert" style={{ position: "absolute", top: 8, left: "50%", transform: "translateX(-50%)", zIndex: 40, padding: "8px 12px", maxWidth: "calc(100% - 32px)", background: "var(--surface-raised)", border: "1px solid var(--border-subtle)", borderRadius: 8 }}>
-        {controlPlaneMessage(locale, controlAuth.code)}{" "}
-        <Button size="sm" onClick={() => openSettings("developer")}>{controlPlaneCopy[locale].settings}</Button>
-      </div> : null}
+      {controlAuth.enabled && !controlAuth.authenticated ? (
+        <div className="control-auth-banner" role="alert">
+          <span className="control-auth-banner-text">{controlPlaneMessage(locale, controlAuth.code)}</span>
+          <Button size="sm" onClick={() => openSettings("developer")}>{controlPlaneCopy[locale].settings}</Button>
+        </div>
+      ) : null}
 
       <>
         <div

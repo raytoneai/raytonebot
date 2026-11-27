@@ -236,5 +236,117 @@ class BrowserModeTest(unittest.TestCase):
                 self.assertFalse((root / "verification.json").exists())
 
 
+class PasswordLoginTest(unittest.TestCase):
+    def test_resolve_password_login_requires_strict_bool_and_handoff_secret(self):
+        self.assertFalse(deploy.resolve_password_login({}))
+        self.assertFalse(deploy.resolve_password_login({"passwordLogin": False}))
+        self.assertTrue(deploy.resolve_password_login({"passwordLogin": True, "handoffSecret": "ab" * 32}))
+        with self.assertRaisesRegex(ValueError, "handoffSecret"):
+            deploy.resolve_password_login({"passwordLogin": True})
+        for invalid in ("true", "false", "1", 1, 0, None, [], {}):
+            with self.subTest(invalid=invalid):
+                with self.assertRaisesRegex(ValueError, "expected a boolean") as ctx:
+                    deploy.resolve_password_login({"passwordLogin": invalid, "handoffSecret": "ab" * 32})
+                if isinstance(invalid, str):
+                    self.assertNotIn(invalid, str(ctx.exception))
+
+    def test_deploy_rejects_non_bool_password_login_before_connecting(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "access.json").write_text(json.dumps({
+                "password": "password-" * 4,
+                "handoffSecret": "ab" * 32,
+                "passwordLogin": "true",
+            }))
+            connect = Mock()
+            output = io.StringIO()
+            with patch.dict(sys.modules, {"e2b": SimpleNamespace(Sandbox=SimpleNamespace(connect=connect))}), \
+                    patch.dict(deploy.os.environ, {"E2B_DOMAIN": "agentsphere.run", "E2B_API_KEY": "team-secret"}, clear=True), \
+                    patch.object(sys, "argv", ["deploy.py", "--sandbox", "test", "--skip-build", "--state-dir", temporary]), \
+                    patch.object(deploy, "ROOT", root), patch.object(deploy, "STATE_DIR", root), \
+                    redirect_stdout(output), redirect_stderr(output):
+                with self.assertRaises(SystemExit) as exited:
+                    deploy.main()
+            self.assertEqual(exited.exception.code, 1)
+            connect.assert_not_called()
+            self.assertIn("invalid passwordLogin", output.getvalue())
+
+    def test_deploy_probes_password_login_endpoint_when_enabled(self):
+        for login_response, should_succeed in (
+            ((200, b'<form method="post" action="/__raytone/login"><input type="password"></form>'), True),
+            ((404, b"Not found"), False),
+        ):
+            with self.subTest(should_succeed=should_succeed), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                (root / "access.json").write_text(json.dumps({
+                    "password": "password-" * 4,
+                    "handoffSecret": "ab" * 32,
+                    "passwordLogin": True,
+                }))
+                (root / "package-lock.json").write_text("lock")
+                writes = {}
+                sandbox = SimpleNamespace(
+                    files=SimpleNamespace(write=lambda name, data: writes.update({name: data})),
+                    get_info=lambda: SimpleNamespace(end_at="2099-01-01T00:00:00+00:00"),
+                )
+
+                def remote(_sandbox, command, **_kwargs):
+                    stdout = ""
+                    if command == "fd --help":
+                        stdout = "--no-require-git"
+                    elif command.startswith("node -p"):
+                        stdout = "1248"
+                    elif command.startswith("command -v "):
+                        stdout = "/usr/bin/node"
+                    elif command.startswith("ss -ltnp"):
+                        stdout = "listening"
+                    elif command.startswith("pgrep"):
+                        stdout = "123"
+                    return SimpleNamespace(exit_code=0, stdout=stdout)
+
+                probed = []
+
+                def fake_http(url, password, extra=None, *, control_session=False):
+                    probed.append((url, password, extra, control_session))
+                    if url.endswith("/__raytone/login"):
+                        return login_response
+                    if url.endswith("/__raytone/handoff"):
+                        return 401, b""
+                    if url.endswith("/__agentcanvas/pi/health"):
+                        return (200, b'{"status":"ok"}') if password == "password-" * 4 else (401, b"")
+                    if url.endswith("/__agentcanvas/pi/state"):
+                        if extra and extra.get("Origin"):
+                            return 403, b""
+                        return 200, json.dumps({
+                            "sandboxed": True,
+                            "workspace": {"shared": f"{deploy.WORKSPACE_ROOT}/shared"},
+                            "harnesses": [],
+                        }).encode()
+                    return (200, b"RaytoneBot") if password == "password-" * 4 else (401, b"")
+
+                output = io.StringIO()
+                with patch.dict(sys.modules, {"e2b": SimpleNamespace(Sandbox=SimpleNamespace(connect=Mock(return_value=sandbox)))}), \
+                        patch.dict(deploy.os.environ, {"E2B_DOMAIN": "agentsphere.run", "E2B_API_KEY": "team-secret"}, clear=True), \
+                        patch.object(sys, "argv", ["deploy.py", "--sandbox", "test", "--skip-build", "--state-dir", temporary]), \
+                        patch.object(deploy, "ROOT", root), patch.object(deploy, "STATE_DIR", root), \
+                        patch.object(deploy, "run", side_effect=remote), patch.object(deploy, "package", return_value=b"bundle"), \
+                        patch.object(deploy.time, "sleep"), patch.object(deploy, "http", side_effect=fake_http), \
+                        redirect_stdout(output), redirect_stderr(output):
+                    if should_succeed:
+                        deploy.main()
+                    else:
+                        with self.assertRaises(SystemExit) as exited:
+                            deploy.main()
+                        self.assertEqual(exited.exception.code, 1)
+
+                self.assertIn("RAYTONEBOT_PASSWORD_LOGIN=1\n", writes[f"{deploy.CONFIG_DIR}/env"])
+                self.assertTrue(any(url.endswith("/__raytone/login") and pw is None for url, pw, _, _ in probed))
+                if should_succeed:
+                    verification = json.loads((root / "verification.json").read_text())
+                    self.assertIn("password login page", verification["checks"])
+                else:
+                    self.assertIn("password login page", output.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

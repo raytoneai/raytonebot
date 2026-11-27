@@ -123,7 +123,10 @@ def install(plan, cancelled):
     ROOT.mkdir(mode=0o755, parents=True, exist_ok=True)
     trusted(ROOT); trusted(BIN)
     ROOT.chmod(0o755)
-    lock = os.open('/run/lock/raytonebot-engine-install.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        lock = os.open(ROOT / '.install.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    except OSError as error:
+        raise InstallError('installer_unavailable') from error
     info = os.fstat(lock)
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022 or info.st_nlink != 1:
         os.close(lock); raise InstallError('installer_unavailable')

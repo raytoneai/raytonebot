@@ -117,8 +117,10 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const authCopy = controlPlaneCopy[locale];
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string>();
+  const [confirmRevokeDeveloper, setConfirmRevokeDeveloper] = useState(false);
   const authorize = async (action: () => Promise<void>) => {
     if (authBusy) return;
+    setConfirmRevokeDeveloper(false);
     setAuthBusy(true); setAuthError(undefined);
     try { await action(); }
     catch (error) { setAuthError(controlPlaneMessage(locale, error instanceof Error ? error.message : undefined)); }
@@ -165,6 +167,11 @@ export function SettingsDialog(props: SettingsDialogProps) {
     }
     wasOpenRef.current = props.open;
   }, [props.open]);
+  useEffect(() => {
+    if (!props.open || section !== "developer" || !auth.authenticated || !auth.developerScope) {
+      setConfirmRevokeDeveloper(false);
+    }
+  }, [props.open, section, auth.authenticated, auth.developerScope]);
   const nav: { id: SectionId; label: string; Icon: typeof Server }[] = [
     { id: "providers", label: t.nav.providers, Icon: Server },
     ...(props.onCheckEnvironment ? [{ id: "environment" as const, label: t.nav.environment, Icon: Cpu }] : []),
@@ -237,14 +244,41 @@ export function SettingsDialog(props: SettingsDialogProps) {
                 {auth.enabled ? <section className="settings-section">
                   <h3>{authCopy.title}</h3>
                   <p role={auth.authenticated ? "status" : "alert"}>{auth.authenticated ? authCopy.authorized : controlPlaneMessage(locale, auth.code)}</p>
-                  {authError ? <p role="alert">{authError}</p> : null}
+                  {authError ? <p className="settings-status" data-tone="error" role="alert">{authError}</p> : null}
                   {!auth.authenticated ? <>
-                    <p className="settings-note">{authCopy.reopen}</p>
-                    <Button size="sm" disabled={authBusy} onClick={() => void authorize(() => controlPlaneSession.authorizeTrustedEntry())}>{authCopy.trustedEntry}</Button>
-                  </> : <div className="settings-provider-actions settings-vault-actions">
-                    <Button size="sm" disabled={authBusy} onClick={() => void authorize(() => controlPlaneSession.changeDeveloperScope(!auth.developerScope))}>{auth.developerScope ? authCopy.revoke : authCopy.grant}</Button>
-                    <Button size="sm" disabled={authBusy} onClick={() => void authorize(() => controlPlaneSession.logout())}>{authCopy.logout}</Button>
-                  </div>}
+                    <p className="settings-note">{auth.trustedEntryAvailable === false ? authCopy.localReopen : authCopy.reopen}</p>
+                    {auth.trustedEntryAvailable === true ? (
+                      <div className="settings-provider-actions settings-vault-actions">
+                        <Button size="sm" disabled={authBusy} onClick={() => void authorize(() => controlPlaneSession.authorizeTrustedEntry())}>{authCopy.trustedEntry}</Button>
+                      </div>
+                    ) : null}
+                  </> : <>
+                    {!auth.developerScope ? <p className="settings-note">{authCopy.grantNote}</p>
+                      : confirmRevokeDeveloper ? <p className="settings-note" role="status">{authCopy.revokeNote}</p> : null}
+                    <div className="settings-provider-actions settings-vault-actions">
+                      {auth.developerScope ? (
+                        <Button
+                          size="sm"
+                          disabled={authBusy}
+                          onBlur={() => setConfirmRevokeDeveloper(false)}
+                          onClick={() => {
+                            if (!confirmRevokeDeveloper) {
+                              setConfirmRevokeDeveloper(true);
+                              return;
+                            }
+                            void authorize(() => controlPlaneSession.changeDeveloperScope(false));
+                          }}
+                        >
+                          {confirmRevokeDeveloper ? authCopy.revokeConfirm : authCopy.revoke}
+                        </Button>
+                      ) : (
+                        <Button size="sm" disabled={authBusy} onClick={() => void authorize(() => controlPlaneSession.changeDeveloperScope(true))}>
+                          {authCopy.grant}
+                        </Button>
+                      )}
+                      <Button size="sm" disabled={authBusy} onClick={() => void authorize(() => controlPlaneSession.logout())}>{authCopy.logout}</Button>
+                    </div>
+                  </>}
                 </section> : null}
                 {props.observer && auth.authenticated && auth.developerScope && props.onOpenObserverChat && props.onOpenObserverOutput && props.onObserverHandoff ? <ObserverSection observer={props.observer} bots={props.observerBots ?? []} onOpenChat={props.onOpenObserverChat} onOpenOutput={props.onOpenObserverOutput} onHandoff={props.onObserverHandoff} onOpenConversation={props.onOpenConversation} /> : null}
                 {props.learning && (!auth.enabled || auth.authenticated && auth.developerScope) ? <LearningSection learning={props.learning} /> : null}

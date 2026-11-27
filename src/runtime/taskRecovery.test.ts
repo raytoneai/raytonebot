@@ -15,6 +15,26 @@ test("configuration failures offer the right destination only for the latest tur
   assert.equal(taskRecovery([event("run.error", { message: "Connection dropped; run status unknown." })]), undefined);
 });
 
+test("Japanese configuration failures map to mcp, vault, browser, and providers", () => {
+  assert.equal(taskRecovery([event("tool.call.error", { toolCallId: "m1", message: "MCP サーバーに接続できませんでした。" })])?.destination, "mcp");
+  assert.equal(taskRecovery([event("tool.call.error", { toolCallId: "m2", message: "MCP が無効になっているかトークンが未設定です。" })])?.destination, "mcp");
+  assert.equal(taskRecovery([event("tool.call.error", { toolCallId: "v1", message: "保存されたログイン情報はありません。" })])?.destination, "vault");
+  assert.equal(taskRecovery([event("tool.call.error", { toolCallId: "v2", message: "Vault が無効です。" })])?.destination, "vault");
+  assert.equal(taskRecovery([event("tool.call.error", { toolCallId: "b1", message: "続行するにはログインしてください。" })])?.destination, "browser");
+  assert.equal(taskRecovery([event("tool.call.error", { toolCallId: "b2", message: "サインインが必要です。" })])?.destination, "browser");
+  for (const [name, message, destination] of [
+    ["mcp__github__list", "認証トークンが見つかりません", "mcp"],
+    ["browser_read", "接続タイムアウトしました", "browser"],
+  ]) {
+    const adapter = createPiEventAdapter({ runId: `ja-${name}` });
+    adapter.startUserMessage("タスクを続行");
+    adapter.apply({ type: "tool_execution_start", toolCallId: "call", toolName: name, args: {} });
+    adapter.apply({ type: "tool_execution_end", toolCallId: "call", toolName: name, isError: true, result: { content: [{ type: "text", text: message }] } });
+    adapter.finish();
+    assert.equal(taskRecovery(adapter.events)?.destination, destination);
+  }
+});
+
 test("tool authentication failures keep their owning connection instead of opening model settings", () => {
   for (const [name, message, destination] of [
     ["mcp__github__list", "HTTP 401 Unauthorized", "mcp"],

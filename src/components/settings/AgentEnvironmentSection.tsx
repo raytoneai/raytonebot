@@ -1,6 +1,7 @@
 import { AGENT_HARNESSES } from "../../pi/harnessCatalog";
 import { useLocale } from "../../i18n/LocaleContext";
 import { agentEnvironmentCopy } from "../../i18n/copy/agentEnvironment";
+import { controlPlaneMessage } from "../../i18n/copy/controlPlane";
 import type { AgentEnvironmentState } from "../../runtime/useAgentEnvironment";
 import { Button } from "../ui";
 import { Dot } from "./SettingsShared";
@@ -19,6 +20,7 @@ export function AgentEnvironmentSection({ state }: { state: AgentEnvironmentStat
     {state.install && state.installation?.supported ? <p className="settings-note">{t.installHint}</p> : null}
     {state.install && state.installation?.supported === false ? <p className="settings-note">{t.installUnavailable}</p> : null}
     {state.installationError ? <p className="settings-note" role="alert">{t.installErrors[state.installationError]}</p> : null}
+    {state.installationAuthError ? <p className="settings-note" role="alert">{controlPlaneMessage(locale, state.installationAuthError)}</p> : null}
     <div className="settings-list">
       {AGENT_HARNESSES.map(engine => {
         const result = state.engines?.find(item => item.id === engine.id);

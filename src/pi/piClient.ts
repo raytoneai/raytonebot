@@ -39,7 +39,7 @@ export async function uploadPiFile(file: File, scope: PiFileScope, signal?: Abor
     method: "POST", body: file, signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     headers: { "content-type": "application/octet-stream" },
   });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "File upload failed"));
+  if (!response.ok) throw await requestError(response, "File upload failed");
   return response.json();
 }
 
@@ -247,14 +247,14 @@ export async function updateGroupMembers(conversationId: string, members: string
 /** Removes the saved transcript. The host refuses (409) while a run is active in it. */
 export async function deleteStoredConversation(id: string, fetcher: typeof fetch = fetch): Promise<void> {
   const response = await authorizedFetch(fetcher, `${PI_API_PREFIX}/conversations/${encodeURIComponent(id)}`, { method: "DELETE", signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Delete failed"));
+  if (!response.ok) throw await requestError(response, "Delete failed");
 }
 
 /** Renames a saved conversation. The host refuses (409) while a run is active in it. */
 export async function renameStoredConversation(id: string, title: string, fetcher: typeof fetch = fetch): Promise<string> {
   const response = await authorizedFetch(fetcher, `${PI_API_PREFIX}/conversations/${encodeURIComponent(id)}`, { method: "PATCH",
     headers: { "content-type": "application/json" }, body: JSON.stringify({ title }), signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Rename failed"));
+  if (!response.ok) throw await requestError(response, "Rename failed");
   return ((await response.json()) as { title: string }).title;
 }
 
@@ -287,7 +287,7 @@ async function vaultRequest(method: "GET" | "POST" | "DELETE", body?: unknown): 
     headers: { "x-raytone-vault": "1", ...(body ? { "content-type": "application/json" } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Vault request failed"));
+  if (!response.ok) throw await requestError(response, "Vault request failed");
   return response.json();
 }
 export const getVault = (): Promise<VaultState> => vaultRequest("GET");
@@ -335,7 +335,7 @@ export async function setMemoryEnabled(enabled: boolean, fetcher: typeof fetch =
 
 export async function deleteMemory(id: string, fetcher: typeof fetch = fetch): Promise<void> {
   const response = await authorizedFetch(fetcher, `${PI_API_PREFIX}/memories/${encodeURIComponent(id)}`, { method: "DELETE", signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Delete failed"));
+  if (!response.ok) throw await requestError(response, "Delete failed");
 }
 
 export async function listMcpServers(fetcher: typeof fetch = fetch): Promise<McpServerView[]> {
@@ -354,7 +354,7 @@ export async function refreshMcpServer(id: string, fetcher: typeof fetch = fetch
 
 export async function deleteMcpServer(id: string, fetcher: typeof fetch = fetch): Promise<void> {
   const response = await authorizedFetch(fetcher, `${PI_API_PREFIX}/mcp/${encodeURIComponent(id)}`, { method: "DELETE", signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Delete failed"));
+  if (!response.ok) throw await requestError(response, "Delete failed");
 }
 
 export async function getPiRuntimeState(fetcher: typeof fetch = fetch, options: { refreshHarnesses?: boolean; signal?: AbortSignal } = {}): Promise<PiRuntimeState> {
@@ -422,7 +422,7 @@ export async function runRoutineNow(id: string, fetcher: typeof fetch = fetch): 
 
 export async function deleteRoutine(id: string, fetcher: typeof fetch = fetch): Promise<void> {
   const response = await authorizedFetch(fetcher, `${PI_API_PREFIX}/routines/${encodeURIComponent(id)}`, { method: "DELETE", signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Delete failed"));
+  if (!response.ok) throw await requestError(response, "Delete failed");
 }
 
 /** Answers a `connect_channel` card. `fields` (the token) goes to the channel store only. */
@@ -467,7 +467,7 @@ export async function resolvePiApproval(
     throw error;
   });
   if (response.status === 409) return false;
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Pi request failed"));
+  if (!response.ok) throw await requestError(response, "Pi request failed");
   const receipt = await response.json() as { ok?: boolean };
   if (receipt?.ok !== true) throw new PiRequestError(response.status, "Missing approval acknowledgement.");
   return true;
@@ -479,9 +479,10 @@ export async function submitPiApproval(
   options: { signal?: AbortSignal; fetcher?: typeof fetch } = {},
 ): Promise<void> {
   const { signal, fetcher = fetch } = options;
+  const isAuthError = (error: unknown) => error instanceof PiRequestError && (error.status === 401 || error.status === 403);
   const send = () => { signal?.throwIfAborted(); return resolvePiApproval(input.toolCallId, input.decision, input.conversationId, input.runId, fetcher, signal); };
   try { signal?.throwIfAborted(); await send(); return; }
-  catch { signal?.throwIfAborted(); }
+  catch (error) { signal?.throwIfAborted(); if (isAuthError(error)) throw error; }
   let delay = 500;
   for (;;) {
     signal?.throwIfAborted();
@@ -492,7 +493,7 @@ export async function submitPiApproval(
         signal ? AbortSignal.any([signal, timeout]) : timeout);
       if (result.pending === false) return; // Answered elsewhere, stopped, or the host restarted.
       if (result.pending === true) { await send(); return; }
-    } catch { signal?.throwIfAborted(); }
+    } catch (error) { signal?.throwIfAborted(); if (isAuthError(error)) throw error; }
     // Only reconciliation polls during disconnection. Never infer approval from a failed read.
     await new Promise<void>((resolve, reject) => {
       const abort = () => { clearTimeout(timer); signal?.removeEventListener("abort", abort); reject(signal?.reason); };
@@ -515,7 +516,7 @@ export async function* runPiTurn(
     body: JSON.stringify(input),
     signal: options.signal,
   });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Pi prompt failed"));
+  if (!response.ok) throw await requestError(response, "Pi prompt failed");
   if (!response.body) throw new Error("Pi prompt response has no event stream.");
   yield* readEventStream(response.body, options.signal);
 }
@@ -531,7 +532,7 @@ export async function* runGroupTurn(
     body: JSON.stringify(input),
     signal: options.signal,
   });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Group prompt failed"));
+  if (!response.ok) throw await requestError(response, "Group prompt failed");
   if (!response.body) throw new Error("Group prompt response has no event stream.");
   yield* readEventStream(response.body, options.signal);
 }
@@ -561,7 +562,7 @@ export async function* followPiTurn(
     }
     return;
   }
-  if (!response.ok || !response.body) throw new PiRequestError(response.status, await responseError(response, "Pi follow failed"));
+  if (!response.ok || !response.body) throw await requestError(response, "Pi follow failed");
   let received = !options.requestId;
   for await (const event of readEventStream(response.body, options.signal)) {
     if (event.runId === options.requestId) received = true;
@@ -634,11 +635,13 @@ async function* readEventStream(body: ReadableStream<Uint8Array>, signal?: Abort
 /** A definitive HTTP rejection differs from a connection failure while a turn may still run. */
 export class PiRequestError extends Error {
   readonly status: number;
+  readonly code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "PiRequestError";
     this.status = status;
+    if (typeof code === "string") this.code = code;
   }
 }
 
@@ -654,20 +657,26 @@ async function requestJson<T = Record<string, unknown>>(
     body: JSON.stringify(body),
     signal,
   });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Pi request failed"));
+  if (!response.ok) throw await requestError(response, "Pi request failed");
   return response.json() as Promise<T>;
 }
 
-async function responseError(response: Response, fallback: string): Promise<string> {
+async function requestError(response: Response, fallback: string): Promise<PiRequestError> {
+  const { message, code } = await responseError(response, fallback);
+  return new PiRequestError(response.status, message, code);
+}
+
+async function responseError(response: Response, fallback: string): Promise<{ message: string; code?: string }> {
   try {
-    const body = await response.json() as { error?: string; code?: string };
-    if (body.code?.startsWith("control_")) {
+    const body = await response.json() as { error?: unknown; code?: unknown };
+    const code = typeof body?.code === "string" ? body.code : undefined;
+    if (code?.startsWith("control_")) {
       const lang = typeof document === "undefined" ? "en" : document.documentElement.lang;
-      return controlPlaneMessage(lang.startsWith("zh") ? "zh" : lang.startsWith("ja") ? "ja" : "en", body.code);
+      return { message: controlPlaneMessage(lang.startsWith("zh") ? "zh" : lang.startsWith("ja") ? "ja" : "en", code), code };
     }
-    return body.error || `${fallback}: ${response.status}`;
+    return { message: (typeof body?.error === "string" && body.error) || `${fallback}: ${response.status}`, code };
   } catch {
-    return `${fallback}: ${response.status} ${response.statusText}`.trim();
+    return { message: `${fallback}: ${response.status} ${response.statusText}`.trim() };
   }
 }
 
@@ -693,7 +702,7 @@ export async function readPiDocument(scope: PiFileScope, path: string): Promise<
 }
 export async function savePiDocument(input: { scope: PiFileScope; path?: string; name?: string; content: string; version?: string; conversationId?: string; artifactId?: string }): Promise<PiDocument> {
   const response = await controlPlaneFetch(`${PI_API_PREFIX}/documents`, { method: input.path ? "PUT" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new PiRequestError(response.status, await responseError(response, "Document save failed"));
+  if (!response.ok) throw await requestError(response, "Document save failed");
   return response.json();
 }
 

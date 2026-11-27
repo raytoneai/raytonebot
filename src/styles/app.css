@@ -9774,3 +9774,47 @@ button.inline-approval-choice:not(:disabled):hover { background: var(--surface-h
     transition-duration: 60ms;
   }
 }
+
+.control-auth-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: max-content;
+  max-width: min(760px, calc(100% - 24px));
+  padding: 10px 14px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-md);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+.control-auth-banner-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.control-auth-banner > button {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .control-auth-banner {
+    width: calc(100% - 24px);
+    padding: 10px 12px;
+  }
+
+  .control-auth-banner-text {
+    flex: 1 1 200px;
+  }
+}

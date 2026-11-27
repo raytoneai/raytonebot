@@ -25,9 +25,29 @@ export function useObserver(active: boolean) {
   useEffect(() => {
     if (!active) { generation.current++; setState(undefined); setError(false); return; }
     let stopped = false, timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = async () => { await refresh(); if (!stopped) timer = setTimeout(() => void poll(), 5000); };
+    const isVisible = () => typeof document === "undefined" || document.visibilityState === "visible";
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!stopped && isVisible()) timer = setTimeout(() => void poll(), 5000);
+    };
+    const poll = async () => {
+      if (stopped || !isVisible()) return;
+      await refresh();
+      schedule();
+    };
+    const onVisibilityChange = () => {
+      if (stopped) return;
+      clearTimeout(timer);
+      if (isVisible()) void poll();
+    };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibilityChange);
     void poll();
-    return () => { stopped = true; generation.current++; clearTimeout(timer); };
+    return () => {
+      stopped = true;
+      generation.current++;
+      clearTimeout(timer);
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [active, refresh]);
   const update = async (action: ObserverAction) => {
     if (!allowed.current || locked.current) return;

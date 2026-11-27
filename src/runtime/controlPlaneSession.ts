@@ -28,11 +28,18 @@ export type ControlPlaneSessionState = {
   enabled: boolean;
   authenticated: boolean;
   developerScope: boolean;
+  trustedEntryAvailable?: boolean;
   expiresAt?: number;
   code?: string;
   epoch: number;
 };
-type SessionReceipt = { authenticated: true; csrfToken: string; expiresAt: number; developerScope: boolean };
+type SessionReceipt = {
+  authenticated: true;
+  csrfToken: string;
+  expiresAt: number;
+  developerScope: boolean;
+  trustedEntryAvailable?: boolean;
+};
 
 /** Consume before mounting anything that can request host data. Never retain the entry URL. */
 export function consumeControlPlaneEntry(location: Pick<Location, "href">, history: Pick<History, "replaceState" | "state">): string | undefined {
@@ -82,13 +89,12 @@ export class ControlPlaneSession {
   }
   private expire(code = "control_session_expired") {
     if (!this.state.authenticated && this.state.code === code) return;
-    const wasDeveloper = this.state.developerScope;
     this.generation++;
     this.csrfToken = undefined;
     clearTimeout(this.expiry);
     this.developerLifetime.abort();
     this.developerLifetime = new AbortController();
-    this.publish({ authenticated: false, developerScope: false, expiresAt: undefined, code, epoch: this.state.epoch + (wasDeveloper ? 1 : 0) });
+    this.publish({ authenticated: false, developerScope: false, expiresAt: undefined, code, epoch: this.state.epoch });
   }
   private accept(body: SessionReceipt, replace = false) {
     if (body.authenticated !== true || typeof body.csrfToken !== "string" || !body.csrfToken || !Number.isFinite(body.expiresAt) || body.expiresAt <= Date.now()) throw new Error("control_auth_required");
@@ -99,8 +105,15 @@ export class ControlPlaneSession {
       this.developerLifetime.abort(); this.developerLifetime = new AbortController();
     }
     this.csrfToken = body.csrfToken;
-    this.publish({ authenticated: true, developerScope: body.developerScope === true, expiresAt: body.expiresAt, code: undefined,
-      epoch: this.state.epoch + (!wasAuthenticated || revokedDeveloper || replace ? 1 : 0) });
+    const trustedEntryAvailable = typeof body.trustedEntryAvailable === "boolean" ? body.trustedEntryAvailable : this.state.trustedEntryAvailable;
+    this.publish({
+      authenticated: true,
+      developerScope: body.developerScope === true,
+      ...(trustedEntryAvailable === undefined ? {} : { trustedEntryAvailable }),
+      expiresAt: body.expiresAt,
+      code: undefined,
+      epoch: this.state.epoch + (!wasAuthenticated || revokedDeveloper || replace ? 1 : 0),
+    });
     this.scheduleExpiry(body.expiresAt);
   }
   initialize(secret?: string): Promise<void> {
@@ -119,20 +132,34 @@ export class ControlPlaneSession {
     catch (error) { if (generation !== this.generation) return; throw error; }
     const receipt = await response.json().catch(error => { if (generation !== this.generation) return undefined; throw error; });
     if (generation !== this.generation) return;
-    if (!response.ok) throw new Error(receipt.code ?? "control_auth_required");
+    const payload = receipt && typeof receipt === "object" ? receipt as Partial<SessionReceipt> & { code?: unknown } : undefined;
+    const trustedEntryAvailable = typeof payload?.trustedEntryAvailable === "boolean" ? payload.trustedEntryAvailable : undefined;
+    if (!response.ok) {
+      if (trustedEntryAvailable !== undefined && this.state.trustedEntryAvailable !== trustedEntryAvailable) {
+        this.publish({ trustedEntryAvailable });
+      }
+      throw new Error(typeof payload?.code === "string" ? payload.code : "control_auth_required");
+    }
     const headerExpires = Number(response.headers.get(SESSION_EXPIRES_HEADER));
-    const expiresAt = Number.isFinite(headerExpires) && headerExpires > receipt.expiresAt ? headerExpires : receipt.expiresAt;
-    this.accept({ ...receipt, expiresAt }, path === "/exchange");
+    const receiptExpires = typeof payload?.expiresAt === "number" ? payload.expiresAt : NaN;
+    const expiresAt = Number.isFinite(headerExpires) && (!Number.isFinite(receiptExpires) || headerExpires > receiptExpires) ? headerExpires : receiptExpires;
+    this.accept({ ...(payload as SessionReceipt), expiresAt }, path === "/exchange");
   }
   /** Explicitly exchange a trusted cloud entry. Local hosts still require their one-time URL. */
   async authorizeTrustedEntry() { await this.ready; await this.sessionRequest("/exchange", {}); }
   async changeDeveloperScope(grant: boolean) {
     const generation = ++this.generation;
     const response = await this.request(`${AUTH_PREFIX}/developer/${grant ? "grant" : "revoke"}`, { method: "POST" });
-    const body = await response.json();
+    const body = await response.json().catch(() => ({}));
     if (generation !== this.generation) return;
-    if (!response.ok) throw new Error(body.code ?? "control_auth_required");
-    this.accept(body);
+    const payload = body && typeof body === "object" ? body as Partial<SessionReceipt> & { code?: unknown } : undefined;
+    if (!response.ok) {
+      if (typeof payload?.trustedEntryAvailable === "boolean" && this.state.trustedEntryAvailable !== payload.trustedEntryAvailable) {
+        this.publish({ trustedEntryAvailable: payload.trustedEntryAvailable });
+      }
+      throw new Error(typeof payload?.code === "string" ? payload.code : "control_auth_required");
+    }
+    this.accept(payload as SessionReceipt);
   }
   clearPrivateViews() {
     this.generation++; this.lifetime.abort(); this.lifetime = new AbortController();
@@ -160,12 +187,15 @@ export class ControlPlaneSession {
     if (response.ok && lifetime === this.lifetime.signal && this.state.authenticated) {
       const nextExpiresAt = Number(response.headers.get(SESSION_EXPIRES_HEADER));
       if (Number.isFinite(nextExpiresAt) && nextExpiresAt > Date.now() && nextExpiresAt > (this.state.expiresAt ?? 0)) {
+        this.state = { ...this.state, expiresAt: nextExpiresAt };
         this.scheduleExpiry(nextExpiresAt);
-        this.publish({ expiresAt: nextExpiresAt });
       }
     } else if ((response.status === 401 || response.status === 403) && lifetime === this.lifetime.signal && this.state.authenticated) {
       const body = await response.clone().json().catch(() => ({}));
       if (lifetime !== this.lifetime.signal || !this.state.authenticated) return response;
+      if (typeof body?.trustedEntryAvailable === "boolean" && this.state.trustedEntryAvailable !== body.trustedEntryAvailable) {
+        this.state = { ...this.state, trustedEntryAvailable: body.trustedEntryAvailable };
+      }
       if (response.status === 401) {
         if (body.code === "control_session_expired") this.expire("control_session_expired");
         else this.invalidate(body.code ?? "control_auth_required");

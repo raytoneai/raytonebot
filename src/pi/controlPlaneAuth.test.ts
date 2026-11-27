@@ -203,8 +203,25 @@ test("local sessions slide TTL and refresh expiry headers and cookies while clou
     local.advance(30_000);
     const sessionRes = await user.request("/auth/session");
     assert.equal(sessionRes.status, 200);
+    assert.equal(Number(sessionRes.headers.get("x-raytonebot-session-expires")), extendedExpires + 30_000);
+    assert.match(sessionRes.headers.get("set-cookie")!, /Max-Age=60\b/);
     const sessionBody = await sessionRes.json();
     assert.equal(sessionBody.expiresAt, extendedExpires + 30_000);
+
+    // Developer grant and revoke also refresh Set-Cookie and x-raytonebot-session-expires.
+    local.advance(10_000);
+    const grantRes = await user.request("/auth/developer/grant", { method: "POST" });
+    assert.equal(grantRes.status, 200);
+    assert.equal(Number(grantRes.headers.get("x-raytonebot-session-expires")), extendedExpires + 40_000);
+    assert.match(grantRes.headers.get("set-cookie")!, /Max-Age=60\b/);
+    assert.equal((await grantRes.json()).expiresAt, extendedExpires + 40_000);
+
+    local.advance(10_000);
+    const revokeRes = await user.request("/auth/developer/revoke", { method: "POST" });
+    assert.equal(revokeRes.status, 200);
+    assert.equal(Number(revokeRes.headers.get("x-raytonebot-session-expires")), extendedExpires + 50_000);
+    assert.match(revokeRes.headers.get("set-cookie")!, /Max-Age=60\b/);
+    assert.equal((await revokeRes.json()).expiresAt, extendedExpires + 50_000);
 
     // Idle past full TTL expires the session.
     local.advance(60_001);
@@ -409,5 +426,137 @@ test("audit log classifies memories, approvals, and steer routes accurately inst
       assert.ok(entries.some(e => e.route === expected && e.reason === "session_valid"), `expected route ${expected}`);
     }
     assert.equal(entries.filter(e => e.route === "unknown").length, 0);
+  } finally { await f.close(); }
+});
+
+test("trustedEntryAvailable reflects cloud vs local mode on receipts and ControlAuthError responses", async () => {
+  const local = await fixture();
+  try {
+    const unauthSession = await local.fetchApi("/auth/session");
+    assert.equal(unauthSession.status, 401);
+    assert.equal((await unauthSession.json()).trustedEntryAvailable, false);
+    const badExchange = await local.fetchApi("/auth/exchange", { method: "POST", body: JSON.stringify({ secret: "wrong" }) });
+    assert.equal(badExchange.status, 401);
+    assert.equal((await badExchange.json()).trustedEntryAvailable, false);
+
+    const user = await local.login();
+    assert.equal(user.session.trustedEntryAvailable, false);
+    assert.equal((await (await user.request("/auth/session")).json()).trustedEntryAvailable, false);
+    const forbidden = await user.request("/learning");
+    assert.equal(forbidden.status, 403);
+    assert.equal((await forbidden.json()).trustedEntryAvailable, false);
+    assert.equal((await (await user.request("/auth/developer/grant", { method: "POST" })).json()).trustedEntryAvailable, false);
+    assert.equal((await (await user.request("/auth/developer/revoke", { method: "POST" })).json()).trustedEntryAvailable, false);
+  } finally { await local.close(); }
+
+  const cloud = await fixture({ cloud: true });
+  try {
+    const unauthSession = await cloud.fetchApi("/auth/session");
+    assert.equal(unauthSession.status, 401);
+    assert.equal((await unauthSession.json()).trustedEntryAvailable, true);
+    const unauthBots = await cloud.fetchApi("/bots");
+    assert.equal(unauthBots.status, 401);
+    assert.equal((await unauthBots.json()).trustedEntryAvailable, true);
+
+    const user = await cloud.login();
+    assert.equal(user.session.trustedEntryAvailable, true);
+    assert.equal((await (await user.request("/auth/session")).json()).trustedEntryAvailable, true);
+    assert.equal((await (await user.request("/auth/developer/grant", { method: "POST" })).json()).trustedEntryAvailable, true);
+    assert.equal((await (await user.request("/auth/developer/revoke", { method: "POST" })).json()).trustedEntryAvailable, true);
+
+    cloud.setCloud(undefined);
+    const withoutCloud = await cloud.fetchApi("/auth/session");
+    assert.equal(withoutCloud.status, 401);
+    assert.equal((await withoutCloud.json()).trustedEntryAvailable, false);
+  } finally { await cloud.close(); }
+});
+
+test("hasDeveloperScope is read-only/non-auditing and GET /conversations emits no false authorization_rejected records", async () => {
+  const f = await fixture({ ttl: 60_000 });
+  try {
+    const user = await f.login();
+    const res = await user.request("/conversations");
+    assert.equal(res.status, 200);
+    const readEntries = () => readFileSync(join(f.auth.root, "authorization.jsonl"), "utf8")
+      .trim().split("\n").filter(Boolean).map(line => JSON.parse(line) as { decision: string; reason: string; route: string; scope: string });
+    assert.equal(readEntries().filter(e => e.decision === "authorization_rejected").length, 0);
+
+    // Direct read-only checks on missing/invalid/expired/wrong-origin/non-developer requests emit no audit logs and do not slide TTL.
+    const beforeCount = readEntries().length;
+    const req = (headers: Record<string, string>, method = "GET") => ({ method, url: "/__agentcanvas/pi/conversations", headers, socket: { remoteAddress: "127.0.0.1" } }) as unknown as IncomingMessage;
+    const hostHeader = new URL(f.origin).host;
+    assert.equal(f.auth.hasDeveloperScope(req({ host: hostHeader })), false);
+    assert.equal(f.auth.hasDeveloperScope(req({ host: hostHeader, cookie: user.headers.cookie })), false);
+    assert.equal(readEntries().length, beforeCount);
+
+    await user.request("/auth/developer/grant", { method: "POST" });
+    const afterGrantCount = readEntries().length;
+    assert.equal(f.auth.hasDeveloperScope(req({ host: hostHeader, cookie: user.headers.cookie })), true);
+    assert.equal(f.auth.hasDeveloperScope(req({ host: "127.0.0.1:9999", cookie: user.headers.cookie })), false);
+    // Read-only mismatch must not evict the live session.
+    assert.equal(f.auth.hasDeveloperScope(req({ host: hostHeader, cookie: user.headers.cookie })), true);
+    assert.equal(f.auth.hasDeveloperScope(req({ host: hostHeader, cookie: user.headers.cookie }, "POST")), false);
+    assert.equal(f.auth.hasDeveloperScope(req({ host: hostHeader, cookie: user.headers.cookie, "x-raytonebot-csrf": user.session.csrfToken }, "POST")), true);
+    assert.equal(readEntries().length, afterGrantCount);
+
+    // Expiry makes hasDeveloperScope return false without auditing.
+    f.advance(60_001);
+    assert.equal(f.auth.hasDeveloperScope(req({ host: hostHeader, cookie: user.headers.cookie })), false);
+    assert.equal(readEntries().length, afterGrantCount);
+  } finally { await f.close(); }
+});
+
+test("needsDeveloper avoids duplicate authorize calls and duplicate response registrations", async () => {
+  const f = await fixture();
+  try {
+    const user = await f.login();
+    const readEntries = () => readFileSync(join(f.auth.root, "authorization.jsonl"), "utf8")
+      .trim().split("\n").filter(Boolean).map(line => JSON.parse(line) as { decision: string; reason: string; route: string; scope: string });
+
+    // Without developer scope, observer-targeted URLs reject cleanly once (no bogus user acceptance).
+    const beforeReject = readEntries().length;
+    const rejected = await user.request("/state?conversationId=observer:demo");
+    assert.equal(rejected.status, 403);
+    const rejectedDelta = readEntries().slice(beforeReject);
+    assert.equal(rejectedDelta.length, 1);
+    assert.equal(rejectedDelta[0].decision, "authorization_rejected");
+    assert.equal(rejectedDelta[0].reason, "control_developer_required");
+
+    await user.request("/auth/developer/grant", { method: "POST" });
+
+    // With developer scope, observer-targeted URL authorizes exactly once with developer scope.
+    const beforeState = readEntries().length;
+    const okState = await user.request("/state?conversationId=observer:demo");
+    assert.equal(okState.status, 200);
+    const stateDelta = readEntries().slice(beforeState);
+    assert.equal(stateDelta.length, 1);
+    assert.equal(stateDelta[0].decision, "authorization_accepted");
+    assert.equal(stateDelta[0].scope, "developer");
+
+    // Upgrading an already-authorized ServerResponse to developer scope deduplicates session.responses and close listeners.
+    const hostHeader = new URL(f.origin).host;
+    const fakeReq = { method: "POST", url: "/__agentcanvas/pi/prompt", headers: { host: hostHeader, cookie: user.headers.cookie, "x-raytonebot-csrf": user.session.csrfToken }, socket: { remoteAddress: "127.0.0.1" } } as unknown as IncomingMessage;
+    const closeListeners: Array<() => void> = [];
+    const ended: string[] = [];
+    const fakeResObj = {
+      headersSent: false,
+      statusCode: 200,
+      setHeader() {},
+      once(event: string, listener: () => void) { if (event === "close") closeListeners.push(listener); },
+      end(body = "") { fakeResObj.headersSent = true; ended.push(String(body)); },
+    };
+    const fakeRes = fakeResObj as unknown as import("node:http").ServerResponse;
+
+    const userAuth = f.auth.authorize(fakeReq, fakeRes, false);
+    const devAuth = f.auth.authorize(fakeReq, fakeRes, true);
+    assert.equal(userAuth.scope, "user");
+    assert.equal(devAuth.scope, "developer");
+    assert.equal(closeListeners.length, 1, "upgrading a response must not register duplicate close listeners");
+
+    // Revoking developer scope closes the upgraded response exactly once with 403.
+    await user.request("/auth/developer/revoke", { method: "POST" });
+    assert.equal(ended.length, 1);
+    assert.equal(fakeRes.statusCode, 403);
+    assert.equal(JSON.parse(ended[0]).code, "control_developer_required");
   } finally { await f.close(); }
 });

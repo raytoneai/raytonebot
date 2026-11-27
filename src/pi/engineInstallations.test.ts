@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createEngineInstallations, EngineInstallError, type EngineInstallBackend } from "./engineInstallations.ts";
+import { createEngineInstallations, EngineInstallError, runHostInstaller, type EngineInstallBackend } from "./engineInstallations.ts";
 import { createPiRuntimeController } from "./piRuntimeController.ts";
 
 const plans: EngineInstallBackend["plans"] = [{ id:"dsh", packageName:"@deepseek-ai/dsh", version:"0.2.1-rc.2", command:"dsh", sourceUrl:"https://github.com/deepseek-ai/deepseek-harness" }];
@@ -70,4 +70,59 @@ test("failed installation keeps failure metadata and never claims it ran the fin
   const service=createEngineInstallations({dataDir:root,isBusy:()=>false,check:async()=>{assert.fail("must not check failed installation");},backend:()=>({plans,run:async()=>{throw new EngineInstallError("download_failed");}})});
   try{service.start("dsh",randomUUID());await settled(service);assert.equal(service.view().job?.code,"download_failed");assert.equal(service.view().job?.status,"failed");}
   finally{await service.dispose();rmSync(root,{recursive:true,force:true});}
+});
+
+test("runHostInstaller preserves install_timeout when helper emits interrupted after stdin EOF", async () => {
+  const script = `
+    process.stdout.write(JSON.stringify({ phase: "downloading" }) + "\\n");
+    process.stdin.resume();
+    process.stdin.on("end", () => {
+      process.stdout.write(JSON.stringify({ phase: "failed", code: "interrupted" }) + "\\n");
+      process.exit(1);
+    });
+  `;
+  const phases: string[] = [];
+  await assert.rejects(
+    runHostInstaller("dsh", new AbortController().signal, phase => phases.push(phase), {
+      timeoutMs: 40,
+      command: process.execPath,
+      args: ["-e", script],
+      env: { PATH: process.env.PATH ?? "/usr/bin:/bin" },
+    }),
+    (error: unknown) => error instanceof EngineInstallError && error.code === "install_timeout",
+  );
+  assert.deepEqual(phases, ["downloading"]);
+
+  // Explicit abort (without timeout) still reports interrupted.
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 30);
+  await assert.rejects(
+    runHostInstaller("dsh", controller.signal, () => {}, {
+      timeoutMs: 5_000,
+      command: process.execPath,
+      args: ["-e", script],
+      env: { PATH: process.env.PATH ?? "/usr/bin:/bin" },
+    }),
+    (error: unknown) => error instanceof EngineInstallError && error.code === "interrupted",
+  );
+});
+
+test("dispose finishes within its bounded timeout even if an installation backend hangs", async () => {
+  const root = mkdtempSync(join(tmpdir(), "rtb-install-dispose-"));
+  const service = createEngineInstallations({
+    dataDir: root,
+    isBusy: () => false,
+    check: async () => {},
+    disposeTimeoutMs: 50,
+    backend: () => ({ plans, run: () => new Promise<void>(() => {}) }),
+  });
+  try {
+    service.start("dsh", randomUUID());
+    const start = Date.now();
+    await service.dispose();
+    const elapsed = Date.now() - start;
+    assert.ok(elapsed < 1000, `dispose should be bounded; took ${elapsed}ms`);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

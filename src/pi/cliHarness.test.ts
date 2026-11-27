@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { buildClaudeArgs, buildCodexArgs, claudeEnv, runClaudeCode, runCodex } from "./cliHarness.ts";
+import { buildClaudeArgs, buildCodexArgs, claudeEnv, detectCliHarnesses, runClaudeCode, runCodex } from "./cliHarness.ts";
 import {
   createClaudeStreamTranslator,
   createCodexStreamTranslator,
@@ -275,6 +275,62 @@ require('node:readline').createInterface({input:process.stdin}).on('line', raw =
   } finally {
     if (previousClaude === undefined) delete process.env.RAYTONEBOT_CLAUDE_BIN; else process.env.RAYTONEBOT_CLAUDE_BIN = previousClaude;
     if (previousCodex === undefined) delete process.env.RAYTONEBOT_CODEX_BIN; else process.env.RAYTONEBOT_CODEX_BIN = previousCodex;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("detectCliHarnesses refresh bypasses a pending stale probe and prevents stale results from overwriting cache", async () => {
+  const dir = mkdtempSync("/tmp/raytone-cli-probe-refresh-");
+  const started = `${dir}/started`, release = `${dir}/release`;
+  const slowBin = `${dir}/claude-slow`, fastBin = `${dir}/claude-fast`, missingBin = `${dir}/missing-bin`;
+  writeFileSync(slowBin, `#!/usr/bin/env node
+const fs = require('node:fs');
+fs.writeFileSync(${JSON.stringify(started)}, '1');
+const deadline = Date.now() + 3000;
+const timer = setInterval(() => {
+  if (fs.existsSync(${JSON.stringify(release)}) || Date.now() >= deadline) {
+    clearInterval(timer);
+    process.stdout.write('1.0.0-stale\\n');
+    process.exit(0);
+  }
+}, 10);
+`);
+  writeFileSync(fastBin, `#!/usr/bin/env node\nprocess.stdout.write('2.0.0-fresh\\n');\n`);
+  chmodSync(slowBin, 0o700);
+  chmodSync(fastBin, 0o700);
+  const saved = {
+    claude: process.env.RAYTONEBOT_CLAUDE_BIN,
+    codex: process.env.RAYTONEBOT_CODEX_BIN,
+    dsh: process.env.RAYTONEBOT_DSH_BIN,
+  };
+  process.env.RAYTONEBOT_CLAUDE_BIN = slowBin;
+  process.env.RAYTONEBOT_CODEX_BIN = missingBin;
+  process.env.RAYTONEBOT_DSH_BIN = missingBin;
+  try {
+    const stalePromise = detectCliHarnesses({ refresh: true });
+    for (let i = 0; i < 200 && !existsSync(started); i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(existsSync(started), true, "stale probe should be in flight");
+
+    // Non-refresh callers still share the in-flight probe.
+    assert.equal(detectCliHarnesses(), stalePromise);
+
+    // Refresh starts a fresh probe immediately without waiting for the stale probe.
+    process.env.RAYTONEBOT_CLAUDE_BIN = fastBin;
+    const fresh = await detectCliHarnesses({ refresh: true });
+    assert.equal(fresh.find(item => item.id === "claude-code")?.version, "2.0.0-fresh");
+
+    // When the stale pre-refresh probe finishes later, it cannot overwrite the 60s cache.
+    writeFileSync(release, "go");
+    const stale = await stalePromise;
+    assert.equal(stale.find(item => item.id === "claude-code")?.version, "1.0.0-stale");
+
+    const cached = await detectCliHarnesses();
+    assert.equal(cached.find(item => item.id === "claude-code")?.version, "2.0.0-fresh");
+  } finally {
+    for (const [key, value] of [["RAYTONEBOT_CLAUDE_BIN", saved.claude], ["RAYTONEBOT_CODEX_BIN", saved.codex], ["RAYTONEBOT_DSH_BIN", saved.dsh]] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
     rmSync(dir, { recursive: true, force: true });
   }
 });

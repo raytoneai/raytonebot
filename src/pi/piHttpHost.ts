@@ -139,10 +139,10 @@ export function createPiHttpHost(options: {
             let body: Record<string, unknown>;
             try { body = await readJson(req); } catch { throw new ControlAuthError("control_auth_required"); }
             sendJson(res, 200, controlPlaneAuth.exchange(req, res, body.secret));
-          } else if (url.pathname === `${authPath}/session` && req.method === "GET") sendJson(res, 200, controlPlaneAuth.session(req));
+          } else if (url.pathname === `${authPath}/session` && req.method === "GET") sendJson(res, 200, controlPlaneAuth.session(req, res));
           else if (url.pathname === `${authPath}/logout` && req.method === "POST") sendJson(res, 200, controlPlaneAuth.logout(req, res));
-          else if (url.pathname === `${authPath}/developer/grant` && req.method === "POST") sendJson(res, 200, controlPlaneAuth.changeDeveloper(req, true));
-          else if (url.pathname === `${authPath}/developer/revoke` && req.method === "POST") sendJson(res, 200, controlPlaneAuth.changeDeveloper(req, false));
+          else if (url.pathname === `${authPath}/developer/grant` && req.method === "POST") sendJson(res, 200, controlPlaneAuth.changeDeveloper(req, true, res));
+          else if (url.pathname === `${authPath}/developer/revoke` && req.method === "POST") sendJson(res, 200, controlPlaneAuth.changeDeveloper(req, false, res));
           else sendJson(res, 405, { error: "Unsupported authorization operation." });
           return true;
         }
@@ -155,15 +155,24 @@ export function createPiHttpHost(options: {
           }
           return true;
         }
+        const observerConversation = url.pathname.match(new RegExp(`^${PI_API_PREFIX}/conversations/(observer(?::|%3A)[^/]+)(?:/(live|branch))?$`, "i"));
+        const requiresDeveloperUrl = url.pathname === `${PI_API_PREFIX}/learning`
+          || url.pathname.startsWith(`${PI_API_PREFIX}/observer`)
+          || Boolean(observerConversation)
+          || ["conversationId", "referencedConversationId"].some(key => isObserverId(url.searchParams.get(key)));
         let authorization: ControlAuthorization | undefined;
         if (operationalRead) controlPlaneAuth.auditCloudRead(req);
-        else authorization = controlPlaneAuth.authorize(req, res, url.pathname === `${PI_API_PREFIX}/learning` || url.pathname.startsWith(`${PI_API_PREFIX}/observer`));
+        else authorization = controlPlaneAuth.authorize(req, res, requiresDeveloperUrl);
         const readAuthorizedJson = async () => {
           const body = await readJson(req);
           controlPlaneAuth.recheck(req, authorization?.scope === "developer", authorization);
           return body;
         };
-        const needsDeveloper = () => { authorization = controlPlaneAuth.authorize(req, res, true); return authorization; };
+        const needsDeveloper = () => {
+          if (authorization?.scope === "developer") return authorization;
+          authorization = controlPlaneAuth.authorize(req, res, true);
+          return authorization;
+        };
         if (url.pathname === `${PI_API_PREFIX}/agent-installations`) {
           if (req.method === "GET") sendJson(res, 200, installations!.view());
           else if (req.method === "POST") {
@@ -188,7 +197,6 @@ export function createPiHttpHost(options: {
         const observerFinding = url.pathname.match(new RegExp(`^${PI_API_PREFIX}/observer/findings/([^/]+)$`));
         if (observerFinding && req.method === "GET") { sendJson(res, 200, await observerService.finding(decodeURIComponent(observerFinding[1]), Number(url.searchParams.get("revision")))); return true; }
         if (url.pathname === `${PI_API_PREFIX}/observer/evidence` && req.method === "GET") { sendJson(res, 200, await observerService.evidence(url.searchParams.get("findingId") ?? "", Number(url.searchParams.get("revision")), url.searchParams.get("evidenceId") ?? "")); return true; }
-        const observerConversation = url.pathname.match(new RegExp(`^${PI_API_PREFIX}/conversations/(observer(?::|%3A)[^/]+)(?:/(live|branch))?$`, "i"));
         if (observerConversation) {
           needsDeveloper(); const id = decodeURIComponent(observerConversation[1]);
           if (observerConversation[2] === "branch") throw new ObserverError("observer_native_branch_unavailable", 409);
@@ -588,7 +596,12 @@ export function createPiHttpHost(options: {
           else {
             const userConversations = controller.listConversations(query).filter(item => !isObserverId(item.id));
             let observerConversations: ReturnType<ObserverService["conversations"]> = [];
-            try { controlPlaneAuth.recheck(req, true); await observerService.view(); controlPlaneAuth.recheck(req, true); observerConversations = observerService.conversations(query); } catch { /* Observer storage/version failures must not hide ordinary conversation history. */ }
+            if (controlPlaneAuth.hasDeveloperScope(req)) {
+              try {
+                await observerService.view();
+                if (controlPlaneAuth.hasDeveloperScope(req)) observerConversations = observerService.conversations(query);
+              } catch { /* Observer storage/version failures must not hide ordinary conversation history. */ }
+            }
             const conversations = [...userConversations, ...observerConversations].sort((a, b) => b.updatedAt - a.updatedAt);
             const page = url.searchParams.has("limit") || url.searchParams.has("cursor")
               ? conversationSearchPage(conversations, query ?? "", Number(url.searchParams.get("limit") ?? 100), url.searchParams.get("cursor") ?? undefined)
@@ -789,7 +802,8 @@ export function createPiHttpHost(options: {
         sendJson(res, 404, { error: "Unknown Pi endpoint." });
       } catch (error) {
         if (error instanceof ObserverError) { if (!res.headersSent) sendJson(res, error.status, { error: error.code, code: error.code }); else if (!res.writableEnded) res.end(); return true; }
-        if (error instanceof ControlAuthError || error instanceof EngineInstallError) { if (!res.headersSent) sendJson(res, error.status, { error: error.message, code: error.code }); else res.end(); return true; }
+        if (error instanceof ControlAuthError) { if (!res.headersSent) sendJson(res, error.status, { error: error.message, code: error.code, trustedEntryAvailable: Boolean(cloudControlContext(req)) }); else res.end(); return true; }
+        if (error instanceof EngineInstallError) { if (!res.headersSent) sendJson(res, error.status, { error: error.message, code: error.code }); else res.end(); return true; }
         if (!res.headersSent) sendJson(res, error instanceof VaultRequestError ? error.statusCode : error instanceof ConversationRequestError || error instanceof VaultError || error instanceof ProviderStoreError || error instanceof BotConfigError || error instanceof WorkspaceFileError || error instanceof ConversationBranchError || error instanceof SearchPageError || error instanceof ArtifactCatalogError || error instanceof ArtifactVersionError ? error.status : errorMessage(error).includes("already active") ? 409 : 500, { error: errorMessage(error) });
         else if (!res.destroyed && !res.writableEnded) res.end();
       }

@@ -57,6 +57,17 @@ def load_json(name: str) -> dict:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+def resolve_password_login(access: dict) -> bool:
+    if "passwordLogin" not in access:
+        return False
+    value = access["passwordLogin"]
+    if not isinstance(value, bool):
+        raise ValueError("invalid passwordLogin in access.json; expected a boolean")
+    if value and not access.get("handoffSecret"):
+        raise ValueError("password login requires handoffSecret in access.json")
+    return value
+
+
 def resolve_browser_mode(explicit: str | None, deployment: dict, sandbox_id: str, previous: dict) -> str:
     if explicit is not None:
         if explicit not in ("headed", "headless"):
@@ -234,6 +245,10 @@ def main() -> None:
         fail("no sandbox id; pass --sandbox")
     if not password or len(password) < 24:
         fail(".agentsphere/access.json must hold the access password (24+ characters)")
+    try:
+        password_login = resolve_password_login(access)
+    except ValueError as error:
+        fail(str(error))
     origin = f"https://{PORT}-{sandbox_id}.agentsphere.run"
 
     if not args.skip_build:
@@ -344,9 +359,7 @@ def main() -> None:
         env["RAYTONEBOT_HANDOFF_SECRET"] = handoff_secret
         if access.get("controlOrigin"):
             env["RAYTONEBOT_CONTROL_ORIGIN"] = access["controlOrigin"]
-    if access.get("passwordLogin") is True:
-        if not handoff_secret:
-            fail("password login requires handoffSecret in access.json")
+    if password_login:
         env["RAYTONEBOT_PASSWORD_LOGIN"] = "1"
     # Model keys: a value in this machine's environment wins; otherwise keep the sandbox's current
     # one, so a redeploy from a shell without the key does not silently disable the models.
@@ -401,6 +414,9 @@ def main() -> None:
     expect("unauthenticated health blocked", http(f"{origin}/__agentcanvas/pi/health", None)[0] == 401)
     if handoff_secret:
         expect("handoff without token blocked", http(f"{origin}/__raytone/handoff", None)[0] == 401)
+    if password_login:
+        status, body = http(f"{origin}/__raytone/login", None)
+        expect("password login page", status == 200 and b'type="password"' in body and b'action="/__raytone/login"' in body)
     status, body = http(f"{origin}/__agentcanvas/pi/state", password, control_session=True)
     expect("Pi state", status == 200)
     state = json.loads(body)

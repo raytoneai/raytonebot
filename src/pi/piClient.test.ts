@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import type { AgentUXEvent } from "@agent-ux/protocol";
-import { abortPiRun, followPiTurn, getArtifactVersions, piArtifactVersionDownloadUrl, PiRequestError, resolvePiApproval, saveMemory, submitPiApproval, runPiTurn } from "./piClient.ts";
+import { abortPiRun, followPiTurn, getAgentInstallations, getArtifactVersions, installAgentEngine, piArtifactVersionDownloadUrl, PiRequestError, resolvePiApproval, saveMemory, submitPiApproval, runPiTurn } from "./piClient.ts";
 
 test("memory saves preserve source metadata, explicit removal, and stale-edit preconditions", async () => {
   const calls: { url: string; body: unknown }[] = [];
@@ -76,6 +76,76 @@ test("leaving an approval stops delivery even if a pending-status response arriv
     },
   }), /left approval/);
   assert.deepEqual(methods, ["POST", "GET"]);
+});
+
+test("submitPiApproval immediately rejects on 401 and 403 without retrying", async () => {
+  const input = { toolCallId: "tool", decision: "yes" as const, conversationId: "chat", runId: "run" };
+  for (const status of [401, 403]) {
+    const expectedCode = status === 401 ? "control_session_expired" : "control_csrf_invalid";
+    const directCalls: string[] = [];
+    await assert.rejects(submitPiApproval(input, {
+      fetcher: async (_url, init) => {
+        directCalls.push(init?.method ?? "GET");
+        return Response.json({ error: "auth denied", code: expectedCode }, { status });
+      },
+    }), (error: unknown) => error instanceof PiRequestError && error.status === status && error.code === expectedCode);
+    assert.deepEqual(directCalls, ["POST"]);
+
+    const reconcileCalls: string[] = [];
+    await assert.rejects(submitPiApproval(input, {
+      fetcher: async (_url, init) => {
+        reconcileCalls.push(init?.method ?? "GET");
+        if (reconcileCalls.length === 1) throw new TypeError("Failed to fetch");
+        return Response.json({ error: "auth denied", code: expectedCode }, { status });
+      },
+    }), (error: unknown) => error instanceof PiRequestError && error.status === status && error.code === expectedCode);
+    assert.deepEqual(reconcileCalls, ["POST", "GET"]);
+
+    const resendCalls: string[] = [];
+    await assert.rejects(submitPiApproval(input, {
+      fetcher: async (_url, init) => {
+        resendCalls.push(init?.method ?? "GET");
+        if (resendCalls.length === 1) throw new TypeError("Failed to fetch");
+        if (resendCalls.length === 2) return Response.json({ pending: true });
+        return Response.json({ error: "auth denied", code: expectedCode }, { status });
+      },
+    }), (error: unknown) => error instanceof PiRequestError && error.status === status && error.code === expectedCode);
+    assert.deepEqual(resendCalls, ["POST", "GET", "POST"]);
+  }
+});
+
+test("PiRequestError preserves parsed string error codes without changing status or message", async () => {
+  await assert.rejects(
+    installAgentEngine("codex", "req-1", async () => Response.json({ error: "storage down", code: "control_auth_unavailable" }, { status: 503 })),
+    (error: unknown) => error instanceof PiRequestError
+      && error.status === 503
+      && error.code === "control_auth_unavailable"
+      && error.message === "Host authorization is unavailable.",
+  );
+
+  await assert.rejects(
+    getAgentInstallations(undefined, async () => Response.json({ error: "Bad engine", code: "invalid_engine" }, { status: 400 })),
+    (error: unknown) => error instanceof PiRequestError
+      && error.status === 400
+      && error.code === "invalid_engine"
+      && error.message === "Bad engine",
+  );
+
+  await assert.rejects(
+    getAgentInstallations(undefined, async () => Response.json({ error: "Bad engine", code: 123 }, { status: 400 })),
+    (error: unknown) => error instanceof PiRequestError
+      && error.status === 400
+      && error.code === undefined
+      && error.message === "Bad engine",
+  );
+
+  await assert.rejects(
+    getAgentInstallations(undefined, async () => new Response("<html>Bad Gateway</html>", { status: 502, statusText: "Bad Gateway" })),
+    (error: unknown) => error instanceof PiRequestError
+      && error.status === 502
+      && error.code === undefined
+      && error.message === "Pi request failed: 502 Bad Gateway",
+  );
 });
 
 test("stop sends the observed run identity and does not retry a stale rejection", async () => {

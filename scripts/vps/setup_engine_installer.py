@@ -9,6 +9,28 @@ import subprocess
 import tempfile
 
 
+SUDOERS = Path('/etc/sudoers.d/raytonebot-engine-installer')
+
+
+def install_sudoers(destination: Path, content: str) -> None:
+    # sudo ignores dotfiles in sudoers.d, so it never reads a partially written rule.
+    with tempfile.NamedTemporaryFile(mode='w', dir=destination.parent, prefix='.raytonebot-engine-installer-', delete=False) as output:
+        temp = Path(output.name)
+        try:
+            output.write(content)
+            output.flush()
+            os.fchown(output.fileno(), 0, 0)
+            os.fchmod(output.fileno(), 0o440)
+        except BaseException:
+            temp.unlink(missing_ok=True)
+            raise
+    try:
+        subprocess.run(['visudo', '-cf', str(temp)], check=True)
+        os.replace(temp, destination)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def setup():
     if os.geteuid() != 0: raise RuntimeError('run as root on the existing VPS')
     source = Path(__file__).with_name('engine_installer.py')
@@ -28,13 +50,7 @@ def setup():
     data = json.loads(subprocess.check_output([str(target), '--catalog'], text=True))
     entries = ', '.join(f"{target} {item['id']}" for item in data['engines'])
     content = f'user ALL=(root) NOPASSWD: {entries}\n'
-    fd, name = tempfile.mkstemp(prefix='raytone-installer-sudoers-')
-    try:
-        with os.fdopen(fd, 'w') as output: output.write(content)
-        subprocess.run(['visudo', '-cf', name], check=True)
-        destination = Path('/etc/sudoers.d/raytonebot-engine-installer')
-        shutil.copyfile(name, destination); os.chown(destination, 0, 0); destination.chmod(0o440)
-    finally: os.unlink(name)
+    install_sudoers(SUDOERS, content)
     print('Fixed official-package installer provisioned; only user may request registered engine IDs.')
 
 

@@ -63,10 +63,10 @@ export function taskRecovery(events: readonly AgentUXEvent[]): TaskRecovery | un
     if (event.type === "tool.call.error" && call && resolved.has(signature(call))) continue;
     const message = [event.payload.message, event.payload.userMessage, JSON.stringify(event.payload.error ?? "")].join(" ").slice(0, 16_000);
     const tool = call?.name.replace(/^mcp__raytone__/, "") ?? "";
-    const connectionError = /401|403|unauthorized|authentication|api[ _-]?key|token|connect|timed? ?out|switched off|disabled|not found|令牌|连接|停用|未配置/i.test(message);
-    const destination: RecoveryDestination | undefined = (/^mcp__/.test(tool) && connectionError || /MCP (server|service|tool)|MCP.*(停用|连接|令牌|未配置)/i.test(message)) ? "mcp"
-      : /vault.*(not found|not available|disabled|empty)|(?:no|missing) saved (login|credential)|凭据库.*(未|停|空)/i.test(message) ? "vault"
-      : /log[ -]?in (required|first|to continue)|not logged in|sign[ -]?in required|请.*登录|尚未登录/i.test(message) ? "browser"
+    const connectionError = /401|403|unauthorized|authentication|api[ _-]?key|token|connect|timed? ?out|switched off|disabled|not found|令牌|连接|停用|未配置|トークン|接続|タイムアウト|無効|未設定|認証|見つかりません/i.test(message);
+    const destination: RecoveryDestination | undefined = (/^mcp__/.test(tool) && connectionError || /MCP (server|service|tool)|MCP ?(サーバー|サーバ|サービス|ツール)|MCP.*(停用|连接|令牌|未配置|無効|接続|トークン|未設定|タイムアウト|認証|停止)/i.test(message)) ? "mcp"
+      : /vault.*(not found|not available|disabled|empty|見つかりません|利用できません|無効|空|未登録|ありません)|(?:no|missing) saved (login|credential)|凭据库.*(未|停|空)|(?:保存(?:された|済みの?)?ログイン(?:情報)?|保管庫|認証情報).*(?:ありません|見つかりません|未登録|無効|空|利用できません)/i.test(message) ? "vault"
+      : /log[ -]?in (required|first|to continue)|not logged in|sign[ -]?in required|请.*登录|尚未登录|ログイン(?:が?必要|してください|していません|されていません)|未ログイン|サインイン(?:が?必要|してください|していません)/i.test(message) ? "browser"
       : /^browser[_\.]/.test(tool) && connectionError ? "browser"
       : event.type === "run.error" && /api[ _-]?key|API キー|model service|模型服务|モデルサービス|authentication failed|invalid.*credential|unauthorized|invalid.*model|model.*not found|did not activate the selected model/i.test(message) ? "providers" : undefined;
     if (destination) return { kind: "configuration", id: event.id ?? `${event.runId}:${event.type}:${event.seq ?? i}`, runId: event.runId, destination };

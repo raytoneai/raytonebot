@@ -20,7 +20,7 @@ const COOKIE = "raytone_control";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
 const equal = (a: string, b: string) => timingSafeEqual(Buffer.from(digest(a)), Buffer.from(digest(b)));
-type Session = { id: string; csrfToken: string; expiresAt: number; cookieExpiresAt: number; origin: string; cloudPrincipal?: string; developerScope: boolean; developerRevision: number; expiryTimer?: ReturnType<typeof setTimeout>; responses: Set<{ res: ServerResponse; developer: boolean }> };
+type Session = { id: string; csrfToken: string; expiresAt: number; cookieExpiresAt: number; origin: string; cloudPrincipal?: string; developerScope: boolean; developerRevision: number; expiryTimer?: ReturnType<typeof setTimeout>; responses: Map<ServerResponse, boolean> };
 export function createControlPlaneAuth(options: { dataDir: string; now?(): number; sessionTtlMs?: number; entryTtlMs?: number }) {
   const now = options.now ?? Date.now, ttl = options.sessionTtlMs ?? 30 * 60_000;
   const cookieMaxAgeSec = Math.max(1, Math.ceil(ttl / 1000));
@@ -54,15 +54,15 @@ export function createControlPlaneAuth(options: { dataDir: string; now?(): numbe
   };
   const close = (session: Session, mode: "all" | "developer" | "expiry" = "all") => {
     const developerOnly = mode === "developer";
-    for (const item of session.responses) {
-      if (developerOnly && !item.developer) continue;
-      if (mode === "expiry" && !item.developer && item.res.headersSent) continue;
-      if (!item.res.headersSent) {
-        item.res.statusCode = developerOnly ? 403 : 401;
-        item.res.setHeader("content-type", "application/json; charset=utf-8");
-        item.res.setHeader("cache-control", "no-store");
-        item.res.end(JSON.stringify({ error: "Control authorization is no longer valid.", code: developerOnly ? "control_developer_required" : "control_session_expired" }));
-      } else item.res.end();
+    for (const [res, developer] of session.responses) {
+      if (developerOnly && !developer) continue;
+      if (mode === "expiry" && !developer && res.headersSent) continue;
+      if (!res.headersSent) {
+        res.statusCode = developerOnly ? 403 : 401;
+        res.setHeader("content-type", "application/json; charset=utf-8");
+        res.setHeader("cache-control", "no-store");
+        res.end(JSON.stringify({ error: "Control authorization is no longer valid.", code: developerOnly ? "control_developer_required" : "control_session_expired", trustedEntryAvailable: Boolean(session.cloudPrincipal) }));
+      } else res.end();
     }
   };
   const retire = (key: string, session: Session, reason: "expiry" | "logout" | "evict") => {
@@ -91,17 +91,29 @@ export function createControlPlaneAuth(options: { dataDir: string; now?(): numbe
       }
     }
   };
-  const find = (req: IncomingMessage): { key: string; session: Session; cookie: string } => {
+  type SessionLookup =
+    | { ok: true; key: string; session: Session; cookie: string }
+    | { ok: false; code: "control_auth_required" | "control_session_expired"; retire?: { key: string; session: Session; reason: "expiry" | "evict" } };
+  const lookupSession = (req: IncomingMessage): SessionLookup => {
     const cookie = req.headers.cookie?.split(";").map(item => item.trim()).find(item => item.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
-    if (!cookie || cookie.length > 200) throw new ControlAuthError("control_auth_required");
+    if (!cookie || cookie.length > 200) return { ok: false, code: "control_auth_required" };
     const key = digest(cookie), session = sessions.get(key);
-    if (!session) throw new ControlAuthError(expired.has(key) ? "control_session_expired" : "control_auth_required");
-    if (session.expiresAt <= now()) { retire(key, session, "expiry"); throw new ControlAuthError("control_session_expired"); }
-    const current = context(req);
-    if (current.origin !== session.origin || current.cloudPrincipal !== session.cloudPrincipal) { retire(key, session, "evict"); throw new ControlAuthError("control_auth_required"); }
-    return { key, session, cookie };
+    if (!session) return { ok: false, code: expired.has(key) ? "control_session_expired" : "control_auth_required" };
+    if (session.expiresAt <= now()) return { ok: false, code: "control_session_expired", retire: { key, session, reason: "expiry" } };
+    let current: { origin: string; cloudPrincipal?: string };
+    try { current = context(req); } catch { return { ok: false, code: "control_auth_required" }; }
+    if (current.origin !== session.origin || current.cloudPrincipal !== session.cloudPrincipal) return { ok: false, code: "control_auth_required", retire: { key, session, reason: "evict" } };
+    return { ok: true, key, session, cookie };
   };
-  const view = (session: Session) => ({ authenticated: true as const, csrfToken: session.csrfToken, expiresAt: session.expiresAt, developerScope: session.developerScope });
+  const find = (req: IncomingMessage): { key: string; session: Session; cookie: string } => {
+    const result = lookupSession(req);
+    if (!result.ok) {
+      if (result.retire) retire(result.retire.key, result.retire.session, result.retire.reason);
+      throw new ControlAuthError(result.code);
+    }
+    return result;
+  };
+  const view = (session: Session) => ({ authenticated: true as const, csrfToken: session.csrfToken, expiresAt: session.expiresAt, developerScope: session.developerScope, trustedEntryAvailable: Boolean(session.cloudPrincipal) });
   const metadata = (session: Session, developer: boolean): ControlAuthorization => ({ requestedBy: "user_session", authorizedVia: session.id, scope: developer ? "developer" : "user", version: 1, at: now() });
   const check = (req: IncomingMessage, developer = false, options?: { res?: ServerResponse; slide?: boolean }) => {
     try {
@@ -123,7 +135,7 @@ export function createControlPlaneAuth(options: { dataDir: string; now?(): numbe
       const current = context(req), cloud = Boolean(current.cloudPrincipal), key = typeof value === "string" ? digest(value) : "", entry = entries.get(key);
       if (!cloud && (!entry || entry.expiresAt <= now() || entry.origin !== current.origin)) { audit(req, "user", false, "control_auth_required"); throw new ControlAuthError("control_auth_required"); }
       const at = now();
-      const session: Session = { id: randomUUID(), csrfToken: secret(), expiresAt: at + ttl, cookieExpiresAt: at + cookieMaxAgeSec * 1000, ...current, developerScope: false, developerRevision: 0, responses: new Set() };
+      const session: Session = { id: randomUUID(), csrfToken: secret(), expiresAt: at + ttl, cookieExpiresAt: at + cookieMaxAgeSec * 1000, ...current, developerScope: false, developerRevision: 0, responses: new Map() };
       audit(req, "user", true, "session_exchange", metadata(session, false));
       if (!cloud) entries.delete(key);
       // Explicit reauthorization replaces this browser's old session; GET never reauthorizes.
@@ -137,6 +149,12 @@ export function createControlPlaneAuth(options: { dataDir: string; now?(): numbe
       return view(session);
     },
     session(req: IncomingMessage, res?: ServerResponse) { return view(check(req, false, { res }).session); },
+    hasDeveloperScope(req: IncomingMessage): boolean {
+      const result = lookupSession(req);
+      if (!result.ok || !result.session.developerScope) return false;
+      if (!["GET", "HEAD"].includes(req.method ?? "") && (typeof req.headers["x-raytonebot-csrf"] !== "string" || !equal(req.headers["x-raytonebot-csrf"], result.session.csrfToken))) return false;
+      return true;
+    },
     recheck(req: IncomingMessage, developer = false, authorization?: ControlAuthorization) {
       const { key, session, cookie } = check(req, developer, { slide: false }), proof = authorization && proofs.get(authorization);
       if (authorization && (!proof || proof.session !== session || developer && proof.developerRevision !== session.developerRevision)) throw new ControlAuthError(developer ? "control_developer_required" : "control_auth_required", 403);
@@ -146,8 +164,13 @@ export function createControlPlaneAuth(options: { dataDir: string; now?(): numbe
       const { session } = check(req, developer, { res }), authorization = metadata(session, developer);
       audit(req, authorization.scope, true, "session_valid", authorization);
       proofs.set(authorization, { session, developerRevision: session.developerRevision });
-      const item = { res, developer }; session.responses.add(item);
-      res.once("close", () => { session.responses.delete(item); });
+      const existing = session.responses.get(res);
+      if (existing === undefined) {
+        session.responses.set(res, developer);
+        res.once("close", () => { session.responses.delete(res); });
+      } else if (developer && !existing) {
+        session.responses.set(res, true);
+      }
       return authorization;
     },
     changeDeveloper(req: IncomingMessage, enabled: boolean, res?: ServerResponse) {
@@ -160,7 +183,7 @@ export function createControlPlaneAuth(options: { dataDir: string; now?(): numbe
       const { key, session } = check(req, false, { slide: false }); audit(req, "user", true, "session_revoked", metadata(session, false));
       res.setHeader("set-cookie", `${COOKIE}=; Path=/__agentcanvas/pi; HttpOnly; SameSite=Strict; Max-Age=0${session.cloudPrincipal ? "; Secure" : ""}`);
       // Do not close this logout response before its acknowledgement.
-      for (const item of session.responses) if (item.res === res) session.responses.delete(item);
+      session.responses.delete(res);
       retire(key, session, "logout");
       return { authenticated: false };
     },

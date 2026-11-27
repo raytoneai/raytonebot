@@ -17,6 +17,12 @@ const HEADER_LOG_MAX_BYTES = 256 * 1024;
 const HEADER_LOG_MAX_VALUE_LENGTH = 256;
 const HEADER_LOG_MAX_URL_LENGTH = 8 * 1024;
 const HEADER_LOG_MAX_PATHNAME_LENGTH = 1024;
+const LOGIN_WINDOW_MS = 60_000;
+const LOGIN_MAX_ATTEMPTS = 30;
+const LOGIN_GLOBAL_MAX_ATTEMPTS = 120;
+const LOGIN_MAX_BUCKETS = 1024;
+const LOGIN_BODY_TIMEOUT_MS = 10_000;
+const CLEAR_SESSION_COOKIE = `${SESSION_COOKIE}=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax`;
 
 const headerValue = (headers, name) => {
   const value = headers && typeof headers === 'object' ? headers[name] : undefined;
@@ -92,7 +98,14 @@ const page = (title, body) => `<!doctype html><html lang="zh-CN"><head><meta cha
 // `trustProxy` is for a reverse proxy that terminates TLS and forwards the public Host in
 // x-forwarded-host (the AgentMatrix PreviewProxy). It is opt-in and only safe when the proxy
 // overwrites that header: a directly reachable server would let a caller forge it.
-function accessGate(publicOrigin, password, handoff, { trustProxy = false, previewIngress = false, passwordLogin = false } = {}) {
+function accessGate(publicOrigin, password, handoff, {
+  trustProxy = false,
+  previewIngress = false,
+  passwordLogin = false,
+  maxLoginBuckets = LOGIN_MAX_BUCKETS,
+  maxGlobalLoginAttempts = LOGIN_GLOBAL_MAX_ATTEMPTS,
+  loginBodyTimeoutMs = LOGIN_BODY_TIMEOUT_MS,
+} = {}) {
   const origin = new URL(publicOrigin);
   assert.equal(origin.protocol, 'https:', 'RAYTONEBOT_PUBLIC_ORIGIN must use HTTPS');
   assert.equal(origin.href, `${origin.origin}/`, 'Use a bare public origin');
@@ -102,8 +115,34 @@ function accessGate(publicOrigin, password, handoff, { trustProxy = false, previ
   if (secret !== undefined) assertHandoffSecret(secret);
   assert.ok(!passwordLogin || secret, 'Password login requires a session signing secret');
   const passwordDigest = digest(password);
-  let loginAttempts = 0;
-  let loginWindow = 0;
+  const loginAttempts = new Map();
+  let globalLoginAttempts = 0;
+  let globalLoginWindow = 0;
+  const clientIp = (req) => {
+    if (trustProxy) {
+      const raw = req.headers['x-forwarded-for'];
+      const combined = Array.isArray(raw) ? raw.join(',') : raw;
+      if (typeof combined === 'string') {
+        // Rightmost non-empty hop is the address appended by the trusted proxy; leftmost entries are client-spoofable.
+        const hops = combined.split(',').map((part) => part.trim()).filter(Boolean);
+        const candidate = hops.at(-1);
+        if (candidate && candidate.length <= 128 && !/[\u0000-\u001f\u007f]/.test(candidate)) return candidate;
+      }
+      const realIp = headerValue(req.headers, 'x-real-ip');
+      if (realIp) return realIp;
+    }
+    return req.socket?.remoteAddress || 'unknown';
+  };
+  const appendClearSessionCookie = (targetRes) => {
+    const existing = targetRes.getHeader?.('set-cookie');
+    if (existing === undefined) {
+      targetRes.setHeader('set-cookie', CLEAR_SESSION_COOKIE);
+    } else if (Array.isArray(existing)) {
+      if (!existing.includes(CLEAR_SESSION_COOKIE)) targetRes.setHeader('set-cookie', [...existing, CLEAR_SESSION_COOKIE]);
+    } else if (String(existing) !== CLEAR_SESSION_COOKIE) {
+      targetRes.setHeader('set-cookie', [String(existing), CLEAR_SESSION_COOKIE]);
+    }
+  };
   const control = handoff?.controlOrigin ? new URL(handoff.controlOrigin).origin : undefined;
   const redeem = secret ? handoffRedeemer(secret, origin.origin) : undefined;
   const welcomeLink = control ? `<p><a href="${control}/welcome">回到欢迎页重新进入</a></p>` : '';
@@ -155,25 +194,82 @@ function accessGate(publicOrigin, password, handoff, { trustProxy = false, previ
       if (req.method === 'GET') return loginPage(200);
       if (req.method !== 'POST') return reject(405, 'Method not allowed');
       if (req.headers.origin !== origin.origin || req.headers['sec-fetch-site'] === 'cross-site') return reject(403, 'Cross-origin requests are not allowed');
-      if (req.headers['content-type']?.split(';')[0] !== 'application/x-www-form-urlencoded') return reject(415, 'Unsupported content type');
-      if (Date.now() - loginWindow >= 60_000) { loginWindow = Date.now(); loginAttempts = 0; }
-      if (++loginAttempts > 30) { res.setHeader('retry-after', '60'); return loginPage(429, '尝试次数过多，请一分钟后重试。'); }
+      if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded') return reject(415, 'Unsupported content type');
+      const now = Date.now();
+      if (now - globalLoginWindow >= LOGIN_WINDOW_MS) {
+        globalLoginWindow = now;
+        globalLoginAttempts = 0;
+      }
+      if (globalLoginAttempts >= maxGlobalLoginAttempts) { res.setHeader('retry-after', '60'); return loginPage(429, '尝试次数过多，请一分钟后重试。'); }
+      const ip = clientIp(req);
+      let bucket = loginAttempts.get(ip);
+      if (bucket && now - bucket.windowStart >= LOGIN_WINDOW_MS) {
+        loginAttempts.delete(ip);
+        bucket = undefined;
+      }
+      if (!bucket) {
+        if (loginAttempts.size >= maxLoginBuckets) {
+          for (const [key, entry] of loginAttempts) {
+            if (now - entry.windowStart >= LOGIN_WINDOW_MS) loginAttempts.delete(key);
+          }
+          if (loginAttempts.size >= maxLoginBuckets) {
+            loginAttempts.delete(loginAttempts.keys().next().value);
+          }
+        }
+        bucket = { count: 0, windowStart: now };
+        loginAttempts.set(ip, bucket);
+      }
+      if (bucket.count >= LOGIN_MAX_ATTEMPTS) { res.setHeader('retry-after', '60'); return loginPage(429, '尝试次数过多，请一分钟后重试。'); }
+      globalLoginAttempts++;
+      bucket.count++;
       return (async () => {
         const chunks = [];
         let size = 0;
-        for await (const chunk of req) {
-          size += chunk.length;
-          if (size > 4096) return reject(413, 'Request too large');
-          chunks.push(chunk);
-        }
-        const supplied = new URLSearchParams(Buffer.concat(chunks).toString('utf8')).get('password') ?? '';
+        const body = await new Promise((resolve, rejectBody) => {
+          let settled = false;
+          const finish = (fn, value) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            req.off?.('data', onData);
+            req.off?.('end', onEnd);
+            req.off?.('error', onError);
+            req.off?.('aborted', onAborted);
+            fn(value);
+          };
+          const onData = (chunk) => {
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            size += buf.length;
+            if (size > 4096) return finish(rejectBody, Object.assign(new Error('Request too large'), { status: 413 }));
+            chunks.push(buf);
+          };
+          const onEnd = () => finish(resolve, Buffer.concat(chunks));
+          const onError = (err) => finish(rejectBody, err);
+          const onAborted = () => finish(rejectBody, Object.assign(new Error('Request aborted'), { status: 400 }));
+          const timer = setTimeout(() => finish(rejectBody, Object.assign(new Error('Request timeout'), { status: 408 })), loginBodyTimeoutMs);
+          req.on('data', onData);
+          req.on('end', onEnd);
+          req.on('error', onError);
+          req.on('aborted', onAborted);
+        });
+        const supplied = new URLSearchParams(body.toString('utf8')).get('password') ?? '';
         if (!timingSafeEqual(digest(supplied), passwordDigest)) return loginPage(401, '密码不正确，请重试。');
+        loginAttempts.delete(ip);
         setSession();
         // The explicit login also starts the existing trusted-cloud control session exchange.
         res.setHeader('location', '/#control-plane=');
         res.statusCode = 303;
         res.end();
-      })().catch(() => { if (!res.headersSent) reject(400, 'Invalid request'); });
+      })().catch((err) => {
+        if (!res.headersSent) {
+          const status = err?.status === 413 || err?.status === 408 ? err.status : 400;
+          if (status === 408 || status === 413) {
+            res.setHeader('connection', 'close');
+            res.once?.('finish', () => req.destroy?.());
+          }
+          reject(status, status === 413 ? 'Request too large' : status === 408 ? 'Request timeout' : 'Invalid request');
+        }
+      });
     }
     if (path === HANDOFF_PATH) {
       if (!redeem || req.method !== 'GET') return reject(404, 'Not found');
@@ -201,6 +297,41 @@ function accessGate(publicOrigin, password, handoff, { trustProxy = false, previ
     if ((req.headers.origin !== undefined && req.headers.origin !== origin.origin) ||
         req.headers['sec-fetch-site'] === 'cross-site') {
       return reject(403, 'Cross-origin requests are not allowed');
+    }
+    if (secret && req.method === 'POST' && path === '/__agentcanvas/pi/auth/logout') {
+      let handled = false;
+      const attachClearCookie = (statusCode, writeHeadArgs) => {
+        if (handled) return;
+        handled = true;
+        if (statusCode !== 200 || res.headersSent) return;
+        if (writeHeadArgs) {
+          const headersIdx = typeof writeHeadArgs[0] === 'string' ? 1 : 0;
+          const headersObj = writeHeadArgs[headersIdx];
+          if (headersObj && typeof headersObj === 'object' && !Array.isArray(headersObj)) {
+            const key = Object.keys(headersObj).find((name) => name.toLowerCase() === 'set-cookie');
+            if (key !== undefined) {
+              const value = headersObj[key];
+              const list = Array.isArray(value) ? [...value] : [String(value)];
+              if (!list.includes(CLEAR_SESSION_COOKIE)) list.push(CLEAR_SESSION_COOKIE);
+              writeHeadArgs[headersIdx] = { ...headersObj, [key]: list };
+              return;
+            }
+          }
+        }
+        appendClearSessionCookie(res);
+      };
+      if (typeof res.writeHead === 'function') {
+        const origWriteHead = res.writeHead.bind(res);
+        res.writeHead = (statusCode, ...args) => {
+          attachClearCookie(statusCode, args);
+          return origWriteHead(statusCode, ...args);
+        };
+      }
+      const origEnd = res.end.bind(res);
+      res.end = (...args) => {
+        attachClearCookie(res.statusCode);
+        return origEnd(...args);
+      };
     }
     delete req.headers.authorization;
     req[contextKey] = Object.freeze({ principal: 'cloud-owner', publicOrigin: origin.origin });
@@ -396,8 +527,23 @@ if (process.argv.includes('--check')) {
   }
   assert.throws(() => accessGate(origin, password, { secret: 'short' }));
   assert.throws(() => accessGate(origin, password, undefined, { passwordLogin: true }));
-  const loginGate = accessGate(origin, password, { secret }, { passwordLogin: true });
-  const loginServer = createServer((req, res) => loginGate(req, res, () => res.end('private app')));
+  const loginGate = accessGate(origin, password, { secret }, { passwordLogin: true, loginBodyTimeoutMs: 60 });
+  const loginServer = createServer((req, res) => loginGate(req, res, () => {
+    if (req.url === '/__agentcanvas/pi/auth/logout' && req.method === 'POST') {
+      if (req.headers['x-raytonebot-csrf'] !== 'valid-csrf') {
+        res.statusCode = 403;
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ code: 'control_csrf_invalid' }));
+        return;
+      }
+      res.statusCode = 200;
+      res.setHeader('content-type', 'application/json');
+      res.setHeader('set-cookie', 'raytone_control=; Path=/__agentcanvas/pi; HttpOnly; SameSite=Strict; Max-Age=0; Secure');
+      res.end(JSON.stringify({ authenticated: false }));
+      return;
+    }
+    res.end('private app');
+  }));
   await new Promise((resolve) => loginServer.listen(0, '127.0.0.1', resolve));
   try {
     const address = `http://127.0.0.1:${loginServer.address().port}`;
@@ -405,7 +551,14 @@ if (process.argv.includes('--check')) {
       const req = httpRequest(`${address}${path}`, { method: options.method, headers: { host: new URL(origin).host, ...options.headers } }, (res) => {
         const chunks = [];
         res.on('data', (chunk) => chunks.push(chunk));
-        res.on('end', () => resolve(new Response(Buffer.concat(chunks), { status: res.statusCode, headers: Object.fromEntries(Object.entries(res.headers).map(([name, value]) => [name, Array.isArray(value) ? value.join(', ') : value])) })));
+        res.on('end', () => {
+          const headers = new Headers();
+          for (const [name, value] of Object.entries(res.headers)) {
+            if (Array.isArray(value)) for (const item of value) headers.append(name, item);
+            else if (value !== undefined) headers.set(name, value);
+          }
+          resolve(new Response(Buffer.concat(chunks), { status: res.statusCode, headers }));
+        });
         res.on('error', reject);
       });
       req.on('error', reject);
@@ -423,6 +576,10 @@ if (process.argv.includes('--check')) {
     assert.equal((await submit(password, { origin: 'https://evil.example' })).status, 403);
     assert.equal((await submit(password, { 'content-type': 'application/json' })).status, 415);
     assert.equal((await submit('x'.repeat(5000))).status, 413);
+    // Content-Type parsing trims whitespace and normalizes case.
+    assert.equal((await submit(password, { 'content-type': ' Application/X-WWW-Form-Urlencoded ; charset=UTF-8 ' })).status, 303);
+    // Successful login clears this IP's attempt bucket so prior wrong attempts don't carry over.
+    for (let i = 0; i < 20; i++) assert.equal((await submit('wrong')).status, 401);
     const loggedIn = await submit(password);
     assert.equal(loggedIn.status, 303);
     assert.equal(loggedIn.headers.get('location'), '/#control-plane=');
@@ -435,12 +592,61 @@ if (process.argv.includes('--check')) {
     const navigation = { cookie: sessionCookie, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
     assert.equal((await request('/', { headers: navigation })).status, 200);
     assert.equal((await request('/__agentcanvas/pi/state', { headers: navigation })).status, 403);
-    for (let i = 0; i < 30; i++) await submit('wrong');
-    assert.equal((await submit(password)).status, 429);
+    // Intercepting /__agentcanvas/pi/auth/logout clears __Host-rtb_session only on 200 responses.
+    const badLogout = await request('/__agentcanvas/pi/auth/logout', { method: 'POST', headers: { cookie: sessionCookie, origin } });
+    assert.equal(badLogout.status, 403);
+    assert.deepEqual(badLogout.headers.getSetCookie(), []);
+    const piLogout = await request('/__agentcanvas/pi/auth/logout', { method: 'POST', headers: { cookie: sessionCookie, origin, 'x-raytonebot-csrf': 'valid-csrf' } });
+    assert.equal(piLogout.status, 200);
+    const logoutCookies = piLogout.headers.getSetCookie();
+    assert.ok(logoutCookies.some((item) => item.startsWith('raytone_control=;')), 'preserves control-plane logout cookie');
+    assert.ok(logoutCookies.includes(CLEAR_SESSION_COOKIE), 'also clears __Host-rtb_session on control-plane logout');
+    // Stalled login body hits body-read timeout with 408 instead of hanging.
+    const slowStatus = await new Promise((resolve) => {
+      const req = httpRequest(`${address}/__raytone/login`, {
+        method: 'POST',
+        headers: { host: new URL(origin).host, origin, 'content-type': 'application/x-www-form-urlencoded', 'content-length': '64' },
+      }, (res) => { res.resume(); res.on('end', () => { req.destroy(); resolve(res.statusCode); }); });
+      req.on('error', () => {});
+      req.write('password=partial');
+    });
+    assert.equal(slowStatus, 408, 'stalled login POST must time out with 408');
+    // Reset IP bucket via successful login before testing the 30-attempt limit.
+    assert.equal((await submit(password)).status, 303);
+    // Without trustProxy, spoofed x-forwarded-for cannot bypass this IP's rate limit.
+    for (let i = 0; i < 30; i++) assert.equal((await submit('wrong', { 'x-forwarded-for': `203.0.113.${i + 1}` })).status, 401);
+    assert.equal((await submit(password, { 'x-forwarded-for': '203.0.113.99' })).status, 429);
     assert.equal((await request('/', { headers: { cookie: sessionCookie } })).status, 200);
   } finally {
     loginServer.closeAllConnections();
     await new Promise((resolve) => loginServer.close(resolve));
+  }
+  // With trustProxy, login rate limiting uses the rightmost X-Forwarded-For hop, isolates per IP, and enforces a global ceiling.
+  const proxiedLoginGate = accessGate(origin, password, { secret }, { trustProxy: true, passwordLogin: true, maxLoginBuckets: 3, maxGlobalLoginAttempts: 35 });
+  const proxiedLoginServer = createServer((req, res) => proxiedLoginGate(req, res, () => res.end('ok')));
+  await new Promise((resolve) => proxiedLoginServer.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = `http://127.0.0.1:${proxiedLoginServer.address().port}`;
+    const postForwarded = (forwardedFor, value) => new Promise((resolve, reject) => {
+      const req = httpRequest(`${address}/__raytone/login`, {
+        method: 'POST',
+        headers: { host: '127.0.0.1:5188', 'x-forwarded-host': new URL(origin).host, 'x-forwarded-for': forwardedFor, origin, 'content-type': 'application/x-www-form-urlencoded' },
+      }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+      req.on('error', reject);
+      req.end(new URLSearchParams({ password: value }).toString());
+    });
+    // Spoofing rotating leftmost client IPs cannot bypass the rightmost proxy-appended IP bucket.
+    for (let i = 0; i < 30; i++) assert.equal(await postForwarded(`203.0.113.${i + 1}, 198.51.100.1`, 'wrong'), 401);
+    assert.equal(await postForwarded('203.0.113.99, 198.51.100.1', password), 429, 'spoofed leftmost IP cannot bypass throttled rightmost hop');
+    assert.equal(await postForwarded('203.0.113.1, 198.51.100.2', password), 303, 'different rightmost hop is unaffected');
+    // Rotating across distinct IPs beyond maxLoginBuckets evicts buckets, but the global ceiling still throttles.
+    for (const ip of ['198.51.100.10', '198.51.100.11', '198.51.100.12', '198.51.100.13']) {
+      assert.equal(await postForwarded(ip, 'wrong'), 401);
+    }
+    assert.equal(await postForwarded('198.51.100.99', password), 429, 'global rate-limit ceiling blocks rotating IPs / bucket eviction');
+  } finally {
+    proxiedLoginServer.closeAllConnections();
+    await new Promise((resolve) => proxiedLoginServer.close(resolve));
   }
   console.log('PASS: cloud authentication, exact host/origin, CSRF rejection, trusted normalization, handoff sessions, redacted bounded diagnostics.');
 } else {

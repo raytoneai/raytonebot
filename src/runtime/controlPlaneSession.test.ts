@@ -93,7 +93,7 @@ test("expired authentication keeps active user streams open, aborts developer vi
   await session.request("/__agentcanvas/pi/config", { method: "POST" });
   assert.equal(userStreamSignal?.aborted, false);
   assert.equal(devStreamSignal?.aborted, true);
-  assert.ok(session.getSnapshot().epoch > epochBefore, "expiry clears developer views when developerScope was active");
+  assert.equal(session.getSnapshot().epoch, epochBefore, "natural expiry preserves epoch and active user streams even when developerScope was active");
   assert.equal(session.getSnapshot().authenticated, false);
   assert.equal(session.getSnapshot().developerScope, false);
   assert.equal(session.getSnapshot().code, "control_session_expired");
@@ -117,7 +117,7 @@ test("expired authentication keeps active user streams open, aborts developer vi
   assert.equal((await userOnly.request("/__agentcanvas/pi/config", { method: "POST" })).status, 401);
 });
 
-test("sliding x-raytonebot-session-expires header extends expiry and reschedules timer without remounting", async () => {
+test("sliding x-raytonebot-session-expires header extends expiry and reschedules timer without notifying listeners or remounting", async () => {
   const initialExpiry = Date.now() + 80;
   const extendedExpiry = Date.now() + 300;
   let calls = 0;
@@ -129,7 +129,11 @@ test("sliding x-raytonebot-session-expires header extends expiry and reschedules
   await session.initialize();
   const epochBefore = session.getSnapshot().epoch;
   assert.equal(session.getSnapshot().expiresAt, initialExpiry);
+  let notifications = 0;
+  const unsubscribe = session.subscribe(() => { notifications++; });
   await session.request("/__agentcanvas/pi/bots");
+  unsubscribe();
+  assert.equal(notifications, 0, "pure sliding expiresAt updates must not notify subscribers");
   assert.equal(session.getSnapshot().expiresAt, extendedExpiry);
   assert.equal(session.getSnapshot().epoch, epochBefore);
   // Wait past the initial 80ms expiry; rescheduled timer must keep session authenticated.
@@ -242,4 +246,58 @@ test("a delayed exchange cannot restore authentication after logout", async () =
   finishExchange(Response.json(receipt()));
   await exchange;
   assert.equal(session.getSnapshot().authenticated, false);
+});
+
+test("trustedEntryAvailable is captured from 200 and 401 responses and preserved across expiry and logout", async () => {
+  for (const trustedEntryAvailable of [true, false]) {
+    const anonymous = new ControlPlaneSession(async () =>
+      Response.json({ error: "auth required", code: "control_auth_required", trustedEntryAvailable }, { status: 401 }),
+    );
+    await anonymous.initialize();
+    assert.equal(anonymous.getSnapshot().authenticated, false);
+    assert.equal(anonymous.getSnapshot().trustedEntryAvailable, trustedEntryAvailable);
+  }
+
+  let calls = 0;
+  const cloudSession = new ControlPlaneSession(async (url) => {
+    calls++;
+    if (calls === 1) return Response.json({ ...receipt(true), trustedEntryAvailable: true });
+    if (String(url).endsWith("/config")) return Response.json({ code: "control_session_expired" }, { status: 401 });
+    return Response.json({ ok: true });
+  });
+  await cloudSession.initialize();
+  assert.equal(cloudSession.getSnapshot().trustedEntryAvailable, true);
+  await cloudSession.request("/__agentcanvas/pi/config", { method: "POST" });
+  assert.equal(cloudSession.getSnapshot().authenticated, false);
+  assert.equal(cloudSession.getSnapshot().code, "control_session_expired");
+  assert.equal(cloudSession.getSnapshot().trustedEntryAvailable, true);
+
+  let localCalls = 0;
+  const localSession = new ControlPlaneSession(async (url) => {
+    localCalls++;
+    if (localCalls === 1) return Response.json({ ...receipt(false), trustedEntryAvailable: false });
+    if (String(url).endsWith("/logout")) return Response.json({ authenticated: false });
+    return Response.json({ ok: true });
+  });
+  await localSession.initialize();
+  assert.equal(localSession.getSnapshot().trustedEntryAvailable, false);
+  await localSession.logout();
+  assert.equal(localSession.getSnapshot().authenticated, false);
+  assert.equal(localSession.getSnapshot().trustedEntryAvailable, false);
+});
+
+test("changeDeveloperScope handles non-JSON error responses cleanly", async () => {
+  const session = new ControlPlaneSession(async (url) => {
+    if (String(url).endsWith("/developer/grant")) {
+      return new Response("<html>Bad Gateway</html>", { status: 502, headers: { "content-type": "text/html" } });
+    }
+    return Response.json(receipt(false));
+  });
+  await session.initialize();
+  await assert.rejects(
+    session.changeDeveloperScope(true),
+    (error: unknown) => error instanceof Error && error.message === "control_auth_required",
+  );
+  assert.equal(session.getSnapshot().authenticated, true);
+  assert.equal(session.getSnapshot().developerScope, false);
 });

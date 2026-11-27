@@ -127,5 +127,54 @@ test("Agent environment settings use real refresh requests and preserve lifecycl
     assert.equal(posts,1,"closing, reopening and polling never replay installation");
     assert.equal(await installPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
     await installPage.close();
+
+    // Unconfirmed install retries reuse the same requestId until a clear terminal state, and auth failures surface distinct codes.
+    const retryPage = await browser.newPage();
+    const receivedIds: string[] = [];
+    const retryView = { supported: true, plans: [{ id: "dsh", packageName: "@deepseek-ai/dsh", version: "0.2.1-rc.2", command: "dsh", sourceUrl: "https://github.com/deepseek-ai/deepseek-harness" }], job: undefined as undefined | { id: string; engineId: string; status: string; phase: string; startedAt: number } };
+    let postAttempt = 0;
+    await retryPage.route("**/__agentcanvas/pi/state**", async route => { await route.fulfill({ json: results }); });
+    await retryPage.route("**/__agentcanvas/pi/agent-installations", async route => {
+      if (route.request().method() === "POST") {
+        postAttempt++;
+        const request = route.request().postDataJSON();
+        receivedIds.push(request.requestId);
+        if (postAttempt === 1) {
+          await route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "gateway dropped" }) });
+          return;
+        }
+        if (postAttempt === 2) {
+          retryView.job = { id: request.requestId, engineId: request.engineId, status: "succeeded", phase: "complete", startedAt: Date.now() };
+          await route.fulfill({ status: 202, json: retryView });
+          return;
+        }
+        if (postAttempt === 3) {
+          await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Expired", code: "control_session_expired" }) });
+          return;
+        }
+        if (postAttempt === 4) {
+          await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Storage unavailable", code: "control_auth_unavailable" }) });
+          return;
+        }
+      }
+      await route.fulfill({ status: 200, json: retryView });
+    });
+    await retryPage.goto(`${base}agent-environment-test?install=1&locale=en`);
+    const retryDsh = retryPage.getByRole("region", { name: "DSH", exact: true });
+    await retryDsh.getByRole("button", { name: "Reinstall", exact: true }).click();
+    await retryPage.getByText("Could not confirm installation status.", { exact: false }).waitFor();
+    await retryDsh.getByRole("button", { name: "Reinstall", exact: true }).click();
+    await retryDsh.getByText("Installation finished. Environment checks refreshed.", { exact: true }).waitFor();
+    assert.equal(receivedIds.length, 2);
+    assert.equal(receivedIds[0], receivedIds[1], "unconfirmed retry must reuse the same requestId for server-side dedup");
+    await retryDsh.getByRole("button", { name: "Reinstall", exact: true }).click();
+    await retryPage.getByRole("alert").getByText("Host authorization expired.", { exact: false }).waitFor();
+    assert.equal(receivedIds.length, 3);
+    assert.notEqual(receivedIds[2], receivedIds[1], "a new requestId is generated after reaching a clear terminal state");
+    assert.equal(await retryPage.getByText("Could not confirm installation status.", { exact: false }).count(), 0, "auth errors must not be mapped to request_unconfirmed");
+    await retryDsh.getByRole("button", { name: "Reinstall", exact: true }).click();
+    await retryPage.getByRole("alert").getByText("Host authorization is unavailable.", { exact: true }).waitFor();
+    assert.equal(await retryPage.getByText("Could not confirm installation status.", { exact: false }).count(), 0, "503 auth unavailable must not be mapped to request_unconfirmed");
+    await retryPage.close();
   } finally { await browser?.close(); await server.close(); rmSync(cacheDir,{recursive:true,force:true}); }
 });

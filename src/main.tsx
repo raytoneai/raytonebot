@@ -30,6 +30,12 @@ const fixture = Boolean(query.get("stream")) || import.meta.env.DEV && ["1", "tr
 const initialization = fixture ? Promise.resolve() : controlPlaneSession.initialize(entry);
 entry = undefined;
 void initialization.then(() => {
-  controlPlaneSession.subscribe(render);
+  let lastEpoch = controlPlaneSession.getSnapshot().epoch;
+  controlPlaneSession.subscribe(() => {
+    const nextEpoch = controlPlaneSession.getSnapshot().epoch;
+    if (nextEpoch === lastEpoch) return;
+    lastEpoch = nextEpoch;
+    render();
+  });
   render();
 });
