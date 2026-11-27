@@ -8,7 +8,7 @@ const installCopy: Record<AppLocale, InstallCopy> = {
     install: "Install", reinstall: "Reinstall", installing: "Installing…", builtInInstall: "Included with this app.",
     compatibleVersion: "Compatible version", officialSource: "Official source", installComplete: "Installation finished. Environment checks refreshed.",
     installHint: "Installs the compatible version from the official source while keeping your sessions and model settings. New tasks cannot start until installation finishes.",
-    installUnavailable: "Managed installation is not enabled on this host. Ask the deployment administrator to provision it.",
+    installUnavailable: "Managed installation is not enabled in this environment. Install CLI engines locally on this machine, or enable the managed installer in your deployment.",
     installPhases: { starting:"Preparing installation…", downloading:"Downloading and installing the official package…", verifying:"Verifying installed files and version…", activating:"Activating the installation…", checking:"Checking the updated environment…", complete:"Completing installation…" },
     installErrors: {
       installer_unavailable:"This host’s managed installer is unavailable. Ask the deployment administrator to check it.",
@@ -24,7 +24,7 @@ const installCopy: Record<AppLocale, InstallCopy> = {
     install: "安装", reinstall: "重新安装", installing: "安装中…", builtInInstall: "随应用内置提供。",
     compatibleVersion: "兼容版本", officialSource: "官方来源", installComplete: "安装完成，已重新检查环境。",
     installHint: "从官方来源安装兼容版本，保留现有会话与模型配置。安装期间暂不可发起新任务。",
-    installUnavailable: "此主机尚未启用受控安装，请由部署管理员配置。",
+    installUnavailable: "当前环境未启用受控安装。请在本机手动安装命令行引擎，或在部署环境中启用受控安装器。",
     installPhases: { starting:"正在准备安装…", downloading:"正在下载和安装官方包…", verifying:"正在校验安装文件和版本…", activating:"正在启用安装入口…", checking:"正在检查安装后的环境…", complete:"正在完成安装…" },
     installErrors: {
       installer_unavailable:"此主机的受控安装器不可用，请由部署管理员检查。", installer_busy:"已有安装正在进行，请等待完成。", runtime_busy:"请等待现有任务结束后再安装。",
@@ -38,7 +38,7 @@ const installCopy: Record<AppLocale, InstallCopy> = {
     install: "インストール", reinstall: "再インストール", installing: "インストール中…", builtInInstall: "アプリに内蔵されています。",
     compatibleVersion: "互換バージョン", officialSource: "公式配布元", installComplete: "インストールが完了し、環境を再確認しました。",
     installHint: "公式配布元から互換バージョンをインストールします（会話とモデル設定は保持）。インストール中は新規タスクを開始できません。",
-    installUnavailable: "このホストでは管理対象のインストールが有効になっていません。デプロイ管理者に設定を依頼してください。",
+    installUnavailable: "この環境では管理対象のインストールが有効になっていません。このマシンに CLI エンジンを手動でインストールするか、デプロイ環境で管理対象インストーラーを有効にしてください。",
     installPhases: { starting:"インストールを準備中…", downloading:"公式パッケージをダウンロード・インストール中…", verifying:"ファイルとバージョンを確認中…", activating:"インストールを有効化中…", checking:"更新後の環境を確認中…", complete:"インストールを完了中…" },
     installErrors: {
       installer_unavailable:"管理対象インストーラーを利用できません。デプロイ管理者に確認してください。", installer_busy:"別のインストールが進行中です。完了をお待ちください。", runtime_busy:"実行中のタスクが終了してからインストールしてください。",

@@ -1,11 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AgentFrontendProject } from "../schema/agentuxConfig";
 import { getProviderSettings, saveProviderSettings, PiRequestError, type ProviderSettingsView } from "../pi/piClient";
+import { controlPlaneSession } from "./controlPlaneSession";
 import { PROVIDER_SETTINGS_KEY, restoreProviderSettings } from "./providerSettings";
+
+function isFixtureMode(): boolean {
+  if (typeof window === "undefined") return false;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("stream")?.trim()) return true;
+  const devtools = params.get("devtools");
+  return Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && (devtools === "1" || devtools === "true");
+}
 
 export type ProviderSettingsStatus = "idle" | "saved" | "load-failed" | "save-failed";
 
 export function useProviderSettings(base: AgentFrontendProject) {
+  const auth = useSyncExternalStore(controlPlaneSession.subscribe, controlPlaneSession.getSnapshot);
   const [project, setProject] = useState(() => {
     try { return { ...base, providers: restoreProviderSettings(base.providers, window.localStorage.getItem(PROVIDER_SETTINGS_KEY)) }; }
     catch { return base; }
@@ -25,6 +35,7 @@ export function useProviderSettings(base: AgentFrontendProject) {
     catch (error) { setStatus("load-failed"); throw error; }
   }
   useEffect(() => {
+    if (isFixtureMode() || (auth.enabled && !auth.authenticated)) return;
     let active = true;
     void getProviderSettings().then(view => {
       if (!active) return;
@@ -32,7 +43,7 @@ export function useProviderSettings(base: AgentFrontendProject) {
       accept(view);
     }).catch(() => { if (active && !host.current) setStatus("load-failed"); });
     return () => { active = false; };
-  }, []);
+  }, [auth.enabled, auth.authenticated]);
   async function saveProviders(providers: AgentFrontendProject["providers"], keys: Record<string, string> = {}, removeKeys: string[] = []) {
     try {
       if (!host.current) throw new Error("Provider settings have not loaded. Reload before saving.");

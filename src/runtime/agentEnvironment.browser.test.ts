@@ -20,7 +20,7 @@ test("Agent environment settings use real refresh requests and preserve lifecycl
           import {SettingsDialog} from '/src/components/settings/SettingsDialog.tsx';
           import {LocaleProvider} from '/src/i18n/LocaleContext.tsx'; import {project} from '/src/exported-project.ts';
           import {getPiRuntimeState,getAgentInstallations,installAgentEngine} from '/src/pi/piClient.ts';
-          import '/src/styles/app.css'; import '/src/styles/agentmatrix.css';
+          import '/src/styles/app.css';
           const params = new URLSearchParams(location.search);
           function Probe() {
             const [open,setOpen] = useState(true);
@@ -61,6 +61,8 @@ test("Agent environment settings use real refresh requests and preserve lifecycl
       const rows = page.locator(".settings-environment-row");
       await page.getByRole("region",{name:"Pi",exact:true}).getByText({en:"Ready",zh:"就绪",ja:"準備完了"}[locale]!,{exact:true}).waitFor();
       assert.equal(await rows.count(),4);
+      assert.equal(await page.locator(".settings-environment-checked time").count(),1,"last checked timestamp renders once in header");
+      assert.equal(await page.locator(".settings-environment-row time").count(),0,"last checked timestamp is not repeated per engine row");
       assert.equal(requests,1);
       assert.equal(await page.getByText("PRIVATE-PROCESS-ERROR").count(),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
@@ -111,11 +113,12 @@ test("Agent environment settings use real refresh requests and preserve lifecycl
       await route.fulfill({status:route.request().method()==="POST"?202:200,json:view});
     });
     await installPage.goto(`${base}agent-environment-test?install=1&locale=en`);
-    const dsh=installPage.getByRole("region",{name:"DSH",exact:true});
+    const dsh=installPage.getByRole("region",{name:"DeepSeek Harness",exact:true});
     await dsh.getByRole("button",{name:"Reinstall",exact:true}).click();
     await dsh.getByRole("button",{name:"Installing…",exact:true}).waitFor();
     assert.equal(posts,1);
     assert.equal(await installPage.getByRole("region",{name:"Pi",exact:true}).getByRole("button").count(),0);
+    assert.equal(await installPage.getByRole("region",{name:"Pi",exact:true}).getByText("Included with this app.").count(),0);
     assert.equal(await dsh.getByRole("link",{name:"Official source"}).getAttribute("href"),view.plans[0].sourceUrl);
     await installPage.getByRole("button",{name:"Close settings",exact:true}).click();
     await installPage.getByRole("button",{name:"Open settings",exact:true}).click();
@@ -160,7 +163,7 @@ test("Agent environment settings use real refresh requests and preserve lifecycl
       await route.fulfill({ status: 200, json: retryView });
     });
     await retryPage.goto(`${base}agent-environment-test?install=1&locale=en`);
-    const retryDsh = retryPage.getByRole("region", { name: "DSH", exact: true });
+    const retryDsh = retryPage.getByRole("region", { name: "DeepSeek Harness", exact: true });
     await retryDsh.getByRole("button", { name: "Reinstall", exact: true }).click();
     await retryPage.getByText("Could not confirm installation status.", { exact: false }).waitFor();
     await retryDsh.getByRole("button", { name: "Reinstall", exact: true }).click();

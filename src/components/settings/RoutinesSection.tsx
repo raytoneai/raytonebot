@@ -45,21 +45,23 @@ export function RoutinesSection({ t, state, initialBotId, onOpenConversation, dr
       <div className="settings-memory-controls"><SelectMenu ariaLabel={featureText(locale, "Filter routines by Bot")} value={botId} onValueChange={setBotId}
         options={[{ value: "all", label: featureText(locale, "All Bots") }, ...Object.entries(botNames).map(([value, label]) => ({ value, label }))]} /></div>
       {filtered?.length === 0 ? <p className="settings-note">{t.routines.empty}</p> : null}
-      <div className="settings-list">
-        {(filtered ?? []).map((routine) => (
-          <RoutineRow
-            key={routine.id}
-            t={t}
-            routine={routine}
-            draft={drafts[routine.id]}
-            onDraft={draft => onDraft(routine.id, draft)}
-            state={state}
-            open={expanded === routine.id}
-            onToggleOpen={() => setExpanded((current) => (current === routine.id ? undefined : routine.id))}
-            onOpenConversation={onOpenConversation}
-          />
-        ))}
-      </div>
+      {filtered && filtered.length > 0 ? (
+        <div className="settings-list">
+          {filtered.map((routine) => (
+            <RoutineRow
+              key={routine.id}
+              t={t}
+              routine={routine}
+              draft={drafts[routine.id]}
+              onDraft={draft => onDraft(routine.id, draft)}
+              state={state}
+              open={expanded === routine.id}
+              onToggleOpen={() => setExpanded((current) => (current === routine.id ? undefined : routine.id))}
+              onOpenConversation={onOpenConversation}
+            />
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

@@ -23,7 +23,7 @@ test("settings appearance radio groups use roving keyboard navigation", { skip: 
           import { LocaleProvider } from '/src/i18n/LocaleContext.tsx';
           import { settingsCopy } from '/src/i18n/copy/settings.ts';
           import { useLocale } from '/src/i18n/LocaleContext.tsx';
-          import '/src/styles/app.css'; import '/src/styles/agentmatrix.css';
+          import '/src/styles/app.css';
           function Probe() {
             const [theme, setTheme] = useState('soft-glass');
             const [disabledValue, setDisabledValue] = useState('allowlist');

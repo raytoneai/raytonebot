@@ -42,7 +42,7 @@ export function VaultSection({ state }: { state: VaultSettingsState }) {
         {editing === "new" ? <div className="settings-provider" data-open><VaultEditor state={state} onClose={() => setEditing(undefined)} /></div> : null}
       </div> : null}
       <div className="settings-provider-actions settings-vault-actions">
-        <Button size="sm" variant="ghost" disabled={busy || Boolean(editing) || !state.state} onClick={() => { setEditing("new"); setConfirming(undefined); }}><Plus size={14} aria-hidden="true" />{c.add}</Button>
+        <Button size="sm" variant="secondary" disabled={busy || Boolean(editing) || !state.state} onClick={() => { setEditing("new"); setConfirming(undefined); }}><Plus size={14} aria-hidden="true" />{c.add}</Button>
         {state.error ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => void state.refresh()}>{c.refresh}</Button> : null}
       </div>
     </>

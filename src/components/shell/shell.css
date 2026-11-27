@@ -31,9 +31,9 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .shell-agent:hover:not(:disabled) { background: var(--surface-hover, var(--surface-inset)); }
+  .shell-agent:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--surface-hover, var(--surface-inset)); }
 }
-.shell-agent:active:not(:disabled) { background: var(--surface-active); }
+.shell-agent:active:not(:disabled):not([aria-disabled="true"]) { background: var(--surface-active); }
 .shell-agent[data-active="true"] { background: var(--surface-active); }
 .shell-agent:disabled { cursor: not-allowed; opacity: 0.55; }
 
@@ -162,7 +162,8 @@
 .shell-header-compact .raytone-avatar * { animation: none !important; transition: none !important; }
 .shell-header-engine { display: inline-flex; flex: none; color: var(--text-secondary); }
 .shell-header-engine .harness-mark { display: block; margin: 0; }
-.shell-header-chevron { flex: none; color: var(--text-muted); }
+.shell-header-chevron,
+.shell-header-panel-icon { flex: none; color: var(--text-muted); }
 .shell-header-compact[data-state="open"] .shell-header-chevron { transform: rotate(180deg); }
 .shell-chat-participants { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; }
 .shell-chat-participants > .shell-header-agent { min-width: 0; }
@@ -185,9 +186,38 @@
 .shell-popover-field { display: grid; gap: 6px; }
 .shell-popover-field > span { color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-strong); }
 .shell-popover-note { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: 1.45; }
-.shell-popover-link { justify-self: start; border: 0; background: transparent; color: var(--accent-text); padding: 0; font: inherit; font-size: var(--text-sm); font-weight: var(--weight-strong); cursor: pointer; }
+.shell-popover-link {
+  justify-self: stretch;
+  text-align: left;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--accent-text);
+  padding: 5px 8px;
+  margin: -2px -8px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.shell-popover-link:hover { background: var(--surface-hover, var(--surface-inset)); }
+.shell-popover-info {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--surface-inset);
+  cursor: default;
+}
+.shell-popover-info-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: var(--weight-strong);
+}
 .shell-model-popover { width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; }
-.shell-header-model { margin: 0; color: var(--text-primary); font-size: var(--text-md); line-height: 1.5; overflow-wrap: anywhere; }
+.shell-header-model { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
 
 .shell-member-popover { width: min(288px, calc(100vw - 24px)); padding: var(--space-2); gap: var(--space-1); }
 .shell-member-to, .shell-member-picker { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
@@ -217,7 +247,7 @@ button.shell-member-chip { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .shell-agent-face[data-status="running"]::before, .shell-popover { animation: none; }
   .shell-agent, .session-item-shell { transition: none; }
-  .shell-agent:active:not(:disabled),
+  .shell-agent:active:not(:disabled):not([aria-disabled="true"]),
   .session-item-shell:has(> .session-item:active:not(.session-item-confirm)) { transform: none; }
 }
 
@@ -237,5 +267,14 @@ button.shell-member-chip { cursor: pointer; }
 .shell-agent-edit:hover { background: var(--surface-hover); color: var(--text-primary); }
 .shell-agent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shell-bot-error { color: var(--danger); font-size: var(--text-sm); }
+.shell-agent-notice {
+  margin: 4px var(--session-row-bleed, 12px) 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface-inset);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
 @media (hover: none) { .shell-agent-edit { opacity: 1; } }
 .shell-agents[data-manage="true"] { flex: none; max-height: min(48dvh, 440px); overflow-y: auto; align-content: start; }

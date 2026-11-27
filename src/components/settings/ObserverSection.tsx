@@ -78,7 +78,7 @@ export function ObserverSection({ observer, bots, onOpenChat, onOpenOutput, onHa
       <p className="settings-note">{t("usageNote")}</p>
       <p role="status">{observerRunLabel(locale, state.runState.status ?? (state.runState.running ? "running" : "idle"))}{state.runState.errorCode ? ` · ${state.runState.errorCode}` : ""}</p>
       {!state.l2Available ? <p className="settings-note">{t("platformUnavailable")}{state.l2UnavailableReason ? ` (${state.l2UnavailableReason})` : ""}</p> : null}
-      <div className="settings-provider-actions">
+      <div className="settings-provider-actions settings-vault-actions">
         <Button size="sm" disabled={busy || !runAllowed || state.runState.running} onClick={() => void observer.update({ action: "analyze" })}>{t("analyze")}</Button>
         <Button size="sm" disabled={!runAllowed || !state.l2Available} onClick={onOpenChat}>{t("chat")}</Button>
         {state.runState.running && state.runState.runId ? <Button size="sm" disabled={busy} onClick={() => void observer.update({ action: "stop", runId: state.runState.runId! })}>{t("stop")}</Button> : null}
@@ -98,7 +98,7 @@ export function ObserverSection({ observer, bots, onOpenChat, onOpenOutput, onHa
         <p>{t("scope")}: {finding.scope.map(source => `${source.conversationId} (${source.generation})`).join(", ") || finding.instanceId}</p>
         <p>{t("facts")}: {finding.factIds.join(", ")}</p>
         <p>{finding.inference}</p>
-        <div className="settings-provider-actions">
+        <div className="settings-provider-actions settings-vault-actions">
           <Button size="sm" disabled={opening} onClick={() => void open(finding)}>{t("details")}</Button>
           {finding.evidenceRefs.map(ref => <Button size="sm" key={ref.id} disabled={opening} onClick={() => void open(finding, ref.id)}>{t("evidence")} · {ref.id}</Button>)}
           {(["accepted", "rejected", "disabled"] as const).map(status => <Button size="sm" key={status} disabled={busy || finding.reviewStatus === status || status === "accepted" && finding.validity !== "current"} onClick={() => void observer.update({ action: "review", id: finding.id, revision: finding.revision, status })}>{t(({ accepted: "accept", rejected: "reject", disabled: "disable" } as const)[status])}</Button>)}

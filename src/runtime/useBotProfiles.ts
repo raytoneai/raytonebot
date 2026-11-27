@@ -2,6 +2,20 @@ import { useSyncExternalStore } from "react";
 import { importBotConfig, listBotConfig, putBotConfig } from "../pi/piClient";
 import { BOT_STORAGE_KEY, parseBotAppearances } from "./botAppearance";
 import { BOT_PROFILES_KEY, legacyBotImport, parseBotProfiles, resolveBotProfiles, type BotProfile, type BotProfileStore, type BotConfigView } from "./botProfiles";
+import { controlPlaneSession } from "./controlPlaneSession";
+
+function isFixtureMode(): boolean {
+  if (typeof window === "undefined") return false;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("stream")?.trim()) return true;
+  const devtools = params.get("devtools");
+  return Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && (devtools === "1" || devtools === "true");
+}
+
+function isControlAuthBlocked(): boolean {
+  const auth = controlPlaneSession.getSnapshot();
+  return auth.enabled && !auth.authenticated;
+}
 
 const listeners = new Set<() => void>();
 type State = { store: BotProfileStore; profiles: BotProfile[]; revision?: number; error?: string };
@@ -29,6 +43,7 @@ function accept(view: BotConfigView) {
   emit();
 }
 export function syncBotProfiles(): Promise<State> {
+  if (isFixtureMode() || isControlAuthBlocked()) return Promise.resolve(snapshot());
   if (loading) return loading;
   loading = (async () => {
     try {
@@ -49,13 +64,25 @@ export function syncBotProfiles(): Promise<State> {
 function subscribe(notify: () => void) {
   listeners.add(notify);
   // Every avatar subscribes too: one poller per page, never one per rendered message.
-  if (!stopWatching) {
-    const load = () => { void syncBotProfiles().catch(() => undefined); };
+  if (!stopWatching && !isFixtureMode()) {
+    const load = () => {
+      if (isFixtureMode() || isControlAuthBlocked()) return;
+      void syncBotProfiles().catch(() => undefined);
+    };
     const storage = (event: StorageEvent) => { if (event.key === BOT_PROFILES_KEY) load(); };
     window.addEventListener("focus", load);
     window.addEventListener("storage", storage);
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") load(); }, 30_000);
-    stopWatching = () => { clearInterval(timer); window.removeEventListener("focus", load); window.removeEventListener("storage", storage); };
+    const stopAuth = controlPlaneSession.subscribe(() => {
+      const auth = controlPlaneSession.getSnapshot();
+      if (!auth.enabled || auth.authenticated) load();
+    });
+    stopWatching = () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", load);
+      window.removeEventListener("storage", storage);
+      stopAuth();
+    };
     load();
   }
   return () => {

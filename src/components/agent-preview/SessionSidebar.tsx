@@ -1,5 +1,5 @@
 import { featureText } from "../../i18n/copy/features.ts";
-import { ChevronDown, MessagesSquare, PanelLeft, Pencil, Search, Trash2 } from "lucide-react";
+import { ChevronDown, MessagesSquare, PanelLeft, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { AgentAvatar } from "../../avatars/AgentPersona";
 import { GroupFace } from "../../avatars/GroupFace";
 import { useShellExtras } from "../shell/ShellExtras";
@@ -301,8 +301,15 @@ export function SessionSidebar({
     return <aside ref={sidebarRef} className="session-sidebar session-bot-rail" aria-label={c.ariaLabel}>
       <button type="button" className="session-rail-brand" onClick={extras.onCreateBot} aria-label={featureText(locale, "Create Bot")} title={featureText(locale, "Create Bot")}>
         <svg viewBox="2 11 52 52" role="img" aria-label="RaytoneBot"><use href="/brand/raytone-bot.svg?v=unified-gold-v8#raytone-logo" /></svg>
+        <span className="session-rail-brand-name">RaytoneBot</span>
       </button>
       <div className="session-rail-bots">{extras.agentSwitcher}
+        {extras.onCreateBot ? (
+          <button type="button" className="session-rail-create" onClick={extras.onCreateBot} aria-label={featureText(locale, "Create Bot")} title={featureText(locale, "Create Bot")}>
+            <Plus size={18} aria-hidden="true" />
+            <span>{featureText(locale, "Create Bot")}</span>
+          </button>
+        ) : null}
         <button type="button" className="shell-group-rail" aria-label={c.groupChats} title={c.groupChats} data-active={extras.navigation.groupActive || undefined}
           onClick={extras.navigation.onSelectGroup ?? (() => extras.navigation!.openHistory(true))}><GroupFace size={36} kinds={currentGroup} /><span>{c.groupChats}</span></button>
       </div>

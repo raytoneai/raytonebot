@@ -61,6 +61,8 @@ test("HeaderAgent history trigger keeps native button semantics while profile ke
     const historyButton = page.locator("#history-probe button.shell-header-agent");
     await historyButton.waitFor({ state: "visible" });
     assert.equal(await historyButton.count(), 1);
+    assert.equal(await historyButton.locator(".shell-header-chevron").count(), 0, "history trigger should not show dropdown chevron");
+    assert.equal(await historyButton.locator(".shell-header-panel-icon").count(), 1, "history trigger shows panel icon");
     for (const attribute of ["aria-expanded", "aria-haspopup", "aria-controls"]) {
       assert.equal(await historyButton.getAttribute(attribute), null, `history trigger should not expose Radix ${attribute}`);
     }

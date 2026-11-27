@@ -1,8 +1,8 @@
 import { observerText } from "../../i18n/copy/observer.ts";
 import { featureText, featureError, groupRosterTitle } from "../../i18n/copy/features.ts";
 import * as RadixPopover from "@radix-ui/react-popover";
-import { ChevronDown, Pencil, Settings } from "lucide-react";
-import { createContext, useContext, useRef, useState, type ReactNode, type RefObject } from "react";
+import { ChevronDown, PanelRight, Pencil, Settings } from "lucide-react";
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { useConversationNavigation } from "../../runtime/useConversationNavigation";
 import type { TranscriptScroll } from "../../runtime/useTranscriptScroll";
 import type { BranchAction } from "../../runtime/useMessageBranch";
@@ -34,8 +34,10 @@ import { HarnessMark } from "./HarnessMark";
 import { Button } from "../ui/button";
 import "./shell.css";
 import "./workspaceNavigation.css";
-import { BotEditor, type BotEditorState } from "./BotEditor";
+import type { BotEditorState } from "./BotEditor";
 import { BOT_NAMES, type BotProfile } from "../../runtime/botProfiles";
+
+const BotEditor = lazy(() => import("./BotEditor").then((module) => ({ default: module.BotEditor })));
 
 /**
  * Host state and actions for the sidebar, composer and chat header.
@@ -158,7 +160,7 @@ export type ShellExtras = {
 const ShellExtrasContext = createContext<ShellExtras>({});
 
 export function ShellExtrasProvider({ value, children }: { value: ShellExtras; children: ReactNode }) {
-  return <ShellExtrasContext.Provider value={value}>{children}{value.botEditor ? <BotEditor {...value.botEditor} /> : null}</ShellExtrasContext.Provider>;
+  return <ShellExtrasContext.Provider value={value}>{children}{value.botEditor ? <Suspense fallback={null}><BotEditor {...value.botEditor} /></Suspense> : null}</ShellExtrasContext.Provider>;
 }
 
 export function useShellExtras(): ShellExtras {
@@ -201,6 +203,14 @@ export function AgentSwitcher({
   const t = settingsCopy[locale].shell;
   const roles = useCopy().composer.agentSettings.presets;
   const choices = bots ?? AGENT_PRESETS.filter(preset => preset.id !== "dsh").map(preset => ({ ...preset, presetId: preset.id, name: roles[preset.id].name, appearance: undefined }));
+  const [unavailableNotice, setUnavailableNotice] = useState<string>();
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
+  const showUnavailableNotice = (message: string) => {
+    setUnavailableNotice(message);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setUnavailableNotice(undefined), 4500);
+  };
   return (
     <section className="shell-agents" data-manage={bots ? "true" : undefined} aria-label={t.agents}>
       <h4 className="shell-agents-title">{t.agents}</h4>
@@ -210,6 +220,7 @@ export function AgentSwitcher({
         const active = !groupActive && bot.id === (activeBotId ?? activeId);
         const rowStatus: AgentStatus = !available ? "unavailable" : statuses[bot.id] ?? "idle";
         const statusLabel = bot.id === "system:observer" && !available ? observerText(locale, "unavailable") : rowStatus === "running" ? t.running : rowStatus === "needs-you" ? t.needsYou : rowStatus === "unavailable" ? t.unavailable : undefined;
+        const editHint = onEditBot && bot.id !== "system:observer" ? featureText(locale, "Click to chat, right-click to edit Bot") : undefined;
         return (
           <div className="shell-agent-row" key={bot.id}>
           <button
@@ -219,8 +230,20 @@ export function AgentSwitcher({
             aria-current={active ? "true" : undefined}
             aria-label={`${bot.name}${statusLabel ? ` · ${statusLabel}` : ""}`}
             aria-disabled={disabled || !available || undefined}
-            title={navigation ? `${bot.name} · ${statusLabel ?? HARNESS_LABELS[preset.harness]}` : bot.id === "system:observer" ? observerText(locale, available ? "chat" : "unavailable") : !available ? t.unavailableHint : onEditBot ? (featureText(locale, "Click to chat, right-click to edit Bot")) : t.switchHint}
-            onClick={() => { if (!disabled && available) { if (onSelectBot && bot.appearance) onSelectBot(bot as BotProfile); else onSelect(preset.id); } }}
+            title={navigation
+              ? `${bot.name} · ${!available ? (bot.id === "system:observer" ? observerText(locale, "unavailable") : t.unavailableClickNotice) : statusLabel ?? HARNESS_LABELS[preset.harness]}`
+              : bot.id === "system:observer" ? observerText(locale, available ? "chat" : "unavailable")
+              : !available ? t.unavailableHint
+              : editHint ?? t.switchHint}
+            onClick={() => {
+              if (disabled) return;
+              if (!available) {
+                showUnavailableNotice(bot.id === "system:observer" ? observerText(locale, "unavailable") : t.unavailableClickNotice);
+                return;
+              }
+              setUnavailableNotice(undefined);
+              if (onSelectBot && bot.appearance) onSelectBot(bot as BotProfile); else onSelect(preset.id);
+            }}
             onContextMenu={event => { if (onEditBot && bot.appearance && bot.id !== "system:observer") { event.preventDefault(); event.currentTarget.focus(); onEditBot(bot as BotProfile); } }}
             onKeyDown={event => { if (onEditBot && bot.appearance && bot.id !== "system:observer" && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) { event.preventDefault(); onEditBot(bot as BotProfile); } }}
           >
@@ -245,6 +268,7 @@ export function AgentSwitcher({
           </div>
         );
       })}
+      {unavailableNotice ? <p className="shell-agent-notice" role="status" aria-live="polite">{unavailableNotice}</p> : null}
     </section>
   );
 }
@@ -321,7 +345,7 @@ export function HeaderAgent({
       <span className="shell-header-engine" hidden={profile} title={HARNESS_LABELS[preset.harness]}>
         <HarnessMark harness={preset.harness} size={14} />
       </span>
-      {profile ? <Pencil className="shell-profile-edit" size={15} /> : <ChevronDown className="shell-header-chevron" size={12} aria-hidden="true" />}
+      {profile ? <Pencil className="shell-profile-edit" size={15} /> : onOpenHistory ? <PanelRight className="shell-header-panel-icon" size={13} aria-hidden="true" /> : <ChevronDown className="shell-header-chevron" size={12} aria-hidden="true" />}
     </button>
   );
 
@@ -341,7 +365,10 @@ export function HeaderAgent({
             <button type="button" className="shell-popover-link" onClick={() => manage(() => onManageBot("memory"))}>{featureText(locale, "This Bot’s memories")}</button>
             <button type="button" className="shell-popover-link" onClick={() => manage(() => onManageBot("routines"))}>{featureText(locale, "This Bot’s routines")}</button>
           </> : null}
-          <p className="shell-header-model">{model}</p>
+          <div className="shell-popover-info">
+            <span className="shell-popover-info-label">{t.shell.modelSource}</span>
+            <p className="shell-header-model">{model}</p>
+          </div>
           {sourceKey ? (
             <div className="shell-popover-field">
               <span>{t.shell.modelSource}</span>
@@ -504,7 +531,7 @@ export function GroupHeader({ avatars, members, draft, onChange, hostId = member
             <strong>{profile ? members.map(id => botNames[id] ?? id).join(" · ") : title ?? names}</strong>
             <span>{featureText(locale, "Members: {count}", { count: members.length + 1 })}{profile ? ` · ${featureText(locale, "Manage members")}` : ""}</span>
           </span>
-          {!profile ? <ChevronDown size={14} aria-hidden="true" /> : null}
+          {!profile ? (onOpenHistory ? <PanelRight className="shell-header-panel-icon" size={13} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />) : null}
         </button>
       </RadixPopover.Trigger>
       <RadixPopover.Portal>

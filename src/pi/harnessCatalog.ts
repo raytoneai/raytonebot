@@ -11,8 +11,8 @@ export type AgentHarnessId = "pi" | "claude-code" | "codex" | "dsh";
 export const AGENT_HARNESSES: readonly { id: AgentHarnessId; label: string; kind: "sdk" | "cli" }[] = [
   { id: "pi", label: "Pi", kind: "sdk" },
   { id: "claude-code", label: "Claude Code", kind: "cli" },
-  { id: "codex", label: "Codex", kind: "cli" },
-  { id: "dsh", label: "DSH", kind: "cli" },
+  { id: "codex", label: "Codex CLI", kind: "cli" },
+  { id: "dsh", label: "DeepSeek Harness", kind: "cli" },
 ];
 
 export type HarnessReadinessIssue = "not_installed" | "not_executable" | "version_mismatch" | "isolation_not_enabled" | "isolation_not_ready" | "check_failed" | "runtime_unavailable";

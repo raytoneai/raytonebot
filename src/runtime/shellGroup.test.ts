@@ -10,13 +10,26 @@ type ShellExtrasModule = typeof import("../components/shell/ShellExtras.tsx");
 type ShellExtras = import("../components/shell/ShellExtras.tsx").ShellExtras;
 let GroupHeader: ShellExtrasModule["GroupHeader"];
 let GroupWelcome: ShellExtrasModule["GroupWelcome"];
+let HeaderAgent: ShellExtrasModule["HeaderAgent"];
 let ShellExtrasProvider: ShellExtrasModule["ShellExtrasProvider"];
 let AgentSwitcher: ShellExtrasModule["AgentSwitcher"];
+let SessionSidebar: typeof import("../components/agent-preview/SessionSidebar.tsx")["SessionSidebar"];
+let PermissionsSection: typeof import("../components/settings/PermissionsSection.tsx")["PermissionsSection"];
+let RoutinesSection: typeof import("../components/settings/RoutinesSection.tsx")["RoutinesSection"];
+let AgentEnvironmentSection: typeof import("../components/settings/AgentEnvironmentSection.tsx")["AgentEnvironmentSection"];
 let LocaleProvider: typeof import("../i18n/LocaleContext.tsx")["LocaleProvider"];
+let settingsCopy: typeof import("../i18n/copy/settings.ts")["settingsCopy"];
+let project: typeof import("../exported-project.ts")["project"];
 before(async () => {
   server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } });
-  ({ GroupHeader, GroupWelcome, ShellExtrasProvider, AgentSwitcher } = await server.ssrLoadModule("/src/components/shell/ShellExtras.tsx"));
+  ({ GroupHeader, GroupWelcome, HeaderAgent, ShellExtrasProvider, AgentSwitcher } = await server.ssrLoadModule("/src/components/shell/ShellExtras.tsx"));
+  ({ SessionSidebar } = await server.ssrLoadModule("/src/components/agent-preview/SessionSidebar.tsx"));
+  ({ PermissionsSection } = await server.ssrLoadModule("/src/components/settings/PermissionsSection.tsx"));
+  ({ RoutinesSection } = await server.ssrLoadModule("/src/components/settings/RoutinesSection.tsx"));
+  ({ AgentEnvironmentSection } = await server.ssrLoadModule("/src/components/settings/AgentEnvironmentSection.tsx"));
   ({ LocaleProvider } = await server.ssrLoadModule("/src/i18n/LocaleContext.tsx"));
+  ({ settingsCopy } = await server.ssrLoadModule("/src/i18n/copy/settings.ts"));
+  ({ project } = await server.ssrLoadModule("/src/exported-project.ts"));
 });
 after(async () => { await server?.close(); });
 
@@ -81,5 +94,109 @@ test("group header and welcome remain safe with an empty catalog and only unknow
   for (const markup of [header, welcome]) {
     assert.ok(markup.includes(members[0]));
     assert.ok(markup.includes(members[1]));
+  }
+});
+
+test("bot rail renders explicit Create Bot button in all three locales and HeaderAgent omits chevron when opening history", () => {
+  const settings = { presetId: "assistant" as const, claudeCodeModelSource: "provider" as const, codexModelSource: "provider" as const };
+  const nav = {
+    scope: "current" as const, setScope() {}, query: "", setQuery() {}, scrollTop: { current: 0 },
+    activeBotId: "assistant", activeSessionId: "s1", sessions: [], onSelect() {}, onNew() {},
+    openHistory() {}, onNewGroup() {}, groupActive: false,
+  };
+  for (const [locale, createLabel] of [["en", "Create Bot"], ["zh", "创建 Bot"], ["ja", "Bot を作成"]] as const) {
+    const rail = renderToStaticMarkup(createElement(LocaleProvider, {
+      initialLocale: locale,
+      children: createElement(ShellExtrasProvider, {
+        value: { navigation: nav as never, onCreateBot() {} },
+        children: createElement(SessionSidebar, { project }),
+      }),
+    }));
+    assert.match(rail, /class="session-rail-create"/);
+    assert.ok(rail.includes(createLabel));
+  }
+  const historyHeader = renderToStaticMarkup(createElement(LocaleProvider, {
+    initialLocale: "en",
+    children: createElement(HeaderAgent, {
+      avatars, settings, providerLabel: "DeepSeek (deepseek-chat)",
+      onChange() {}, onManageProviders() {}, onOpenHistory() {},
+    }),
+  }));
+  assert.doesNotMatch(historyHeader, /shell-header-chevron/);
+  assert.match(historyHeader, /shell-header-panel-icon/);
+});
+
+test("PermissionsSection hides ghost DSH workspace row when DSH is unavailable and unused, and shows DeepSeek Harness when active", () => {
+  const baseRuntime = {
+    available: true, cwd: "/ws", running: false, models: [], tools: [],
+    workspace: { root: "/ws", shared: "/ws/shared", agents: { assistant: "/ws/a", planner: "/ws/p", builder: "/ws/b", dsh: "/ws/d" } },
+    harnesses: [{ id: "dsh" as const, available: false }],
+  };
+  const hiddenMarkup = renderToStaticMarkup(createElement(LocaleProvider, {
+    initialLocale: "en",
+    children: createElement(ShellExtrasProvider, {
+      value: { bots: [{ id: "assistant", presetId: "assistant", name: "Raer", appearance: DEFAULT_BOTS.woman }] },
+      children: createElement(PermissionsSection, { t: settingsCopy.en, runtime: baseRuntime, onPermissionDefaultChange() {} }),
+    }),
+  }));
+  assert.doesNotMatch(hiddenMarkup, /\/ws\/d/);
+  assert.doesNotMatch(hiddenMarkup, /DeepSeek/);
+
+  const shownMarkup = renderToStaticMarkup(createElement(LocaleProvider, {
+    initialLocale: "en",
+    children: createElement(ShellExtrasProvider, {
+      value: { bots: [{ id: "assistant", presetId: "assistant", name: "Raer", appearance: DEFAULT_BOTS.woman }] },
+      children: createElement(PermissionsSection, {
+        t: settingsCopy.en,
+        runtime: { ...baseRuntime, harnesses: [{ id: "dsh" as const, available: true }] },
+        onPermissionDefaultChange() {},
+      }),
+    }),
+  }));
+  assert.match(shownMarkup, /\/ws\/d/);
+  assert.match(shownMarkup, /DeepSeek Harness/);
+});
+
+test("RoutinesSection omits empty settings-list and AgentEnvironmentSection hoists checkedAt while keeping auth alerts", () => {
+  const emptyRoutines = renderToStaticMarkup(createElement(LocaleProvider, {
+    initialLocale: "en",
+    children: createElement(RoutinesSection, {
+      t: settingsCopy.en,
+      state: { routines: [], setEnabled: async () => {}, runNow: async () => {}, update: async () => true, remove: async () => {} },
+      drafts: {},
+      onDraft() {},
+    }),
+  }));
+  assert.doesNotMatch(emptyRoutines, /class="settings-list"/);
+
+  const now = Date.now();
+  for (const locale of ["en", "zh", "ja"] as const) {
+    const envMarkup = renderToStaticMarkup(createElement(LocaleProvider, {
+      initialLocale: locale,
+      children: createElement(AgentEnvironmentSection, {
+        state: {
+          busy: false,
+          failed: false,
+          refresh: async () => {},
+          engines: [
+            { id: "pi", available: true, checkedAt: now },
+            { id: "claude-code", available: true, checkedAt: now },
+            { id: "codex", available: true, checkedAt: now },
+            { id: "dsh", available: false, checkedAt: now },
+          ],
+          installation: { supported: false, plans: [] },
+          installationAuthError: "control_session_expired",
+          install: async () => {},
+        },
+      }),
+    }));
+    const timeMatches = envMarkup.match(/<time\b/g) ?? [];
+    assert.equal(timeMatches.length, 1, `${locale}: checkedAt renders once in header`);
+    assert.match(envMarkup, /settings-environment-checked/);
+    assert.match(envMarkup, /role="alert"/, `${locale}: preserves Wave 1 installationAuthError alert`);
+    assert.doesNotMatch(envMarkup, /Included with this app\.|随应用内置提供|アプリに内蔵されています/);
+    assert.doesNotMatch(envMarkup, /deployment administrator|部署管理员|デプロイ管理者/);
+    assert.match(envMarkup, /Codex CLI/);
+    assert.match(envMarkup, /DeepSeek Harness/);
   }
 });

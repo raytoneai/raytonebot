@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { type SettingsCopy } from "../../i18n/copy/settings";
 import { useCopy } from "../../i18n/LocaleContext";
-import { AGENT_PRESETS, DEFAULT_BOT_NAMES } from "../../pi/harnessCatalog";
+import { AGENT_HARNESSES, AGENT_PRESETS, DEFAULT_BOT_NAMES } from "../../pi/harnessCatalog";
 import { clearApprovalMemory, type PiRuntimeState } from "../../pi/piClient";
-import { useBotNames } from "../shell/ShellExtras";
+import { useBotNames, useShellExtras } from "../shell/ShellExtras";
 import { Button } from "../ui";
 import { CopyButton, Dot } from "./SettingsShared";
 
@@ -122,9 +122,18 @@ function AlwaysAllowedList({ t, runtime }: { t: SettingsCopy; runtime?: PiRuntim
 
 function WorkspaceList({ t, runtime }: { t: SettingsCopy; runtime?: PiRuntimeState }) {
   const botNames = useBotNames();
+  const { bots } = useShellExtras();
   const agents = runtime?.workspace?.agents ?? {};
+  const dshAvailable = runtime?.harnesses?.find((entry) => entry.id === "dsh")?.available === true;
+  const hasDshBot = Boolean(bots?.some((bot) => bot.presetId === "dsh"));
+  const dshLabel = AGENT_HARNESSES.find((entry) => entry.id === "dsh")?.label ?? "DeepSeek Harness";
+  const visiblePresets = AGENT_PRESETS.filter((preset) => preset.id !== "dsh" || dshAvailable || hasDshBot);
   const rows: [string, string, string][] = [
-    ...AGENT_PRESETS.map((preset): [string, string, string] => [preset.id, botNames[preset.id] ?? DEFAULT_BOT_NAMES[preset.id], agents[preset.id] ?? runtime?.cwd ?? "—"]),
+    ...visiblePresets.map((preset): [string, string, string] => [
+      preset.id,
+      botNames[preset.id] ?? (preset.id === "dsh" ? dshLabel : DEFAULT_BOT_NAMES[preset.id]),
+      agents[preset.id] ?? runtime?.cwd ?? "—",
+    ]),
     ...(runtime?.workspace?.shared ? [["shared", t.permissions.shared, runtime.workspace.shared] as [string, string, string]] : []),
   ];
   return (
