@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and build
+        run: npm run build
+
+      - name: Check cloud preview gate
+        run: node scripts/cloud-preview.mjs --check
+
+      - name: Run Cloudflare worker tests
+        run: node --test scripts/cloudflare/vps-worker.test.mjs
+
+      - name: Run VPS Python tests
+        run: python3 -m unittest discover -s scripts/vps -p 'test_*.py'
+
+      - name: Run AgentSphere Python tests
+        run: python3 -m unittest discover -s scripts/agentsphere -p 'test_*.py'
+
+      - name: Partition npm test suite
+        run: |
+          node --input-type=module -e '
+            import { globSync, readFileSync, writeFileSync } from "node:fs";
+            const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
+            const tokens = (scripts?.test ?? "").trim().split(/\s+/);
+            if (tokens[0] !== "node" || tokens[1] !== "--test") {
+              throw new Error(`Unexpected package.json scripts.test: ${scripts?.test}`);
+            }
+            const globs = tokens.slice(2).filter((token) => !token.startsWith("-"));
+            const all = [...new Set(globs.flatMap((pattern) => globSync(pattern)))].sort();
+            const isBrowser = (file) =>
+              file.endsWith(".browser.test.ts") ||
+              /\b(?:playwright-core|findHeadlessShell)\b/.test(readFileSync(file, "utf8"));
+            const unit = all.filter((file) => !isBrowser(file));
+            const browser = all.filter(isBrowser);
+            if (!unit.length || !browser.length) {
+              throw new Error(`Unexpected test partition: unit=${unit.length}, browser=${browser.length}`);
+            }
+            writeFileSync(`${process.env.RUNNER_TEMP}/unit-tests.txt`, `${unit.join("\n")}\n`);
+            writeFileSync(`${process.env.RUNNER_TEMP}/browser-tests.txt`, `${browser.join("\n")}\n`);
+            console.log(`Partitioned ${all.length} test files: ${unit.length} non-browser, ${browser.length} browser`);
+          '
+
+      - name: Run unit tests
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/unit-tests.txt"
+          node --test "${files[@]}"
+
+      - name: Install Playwright Chromium headless shell
+        run: |
+          npx --no-install playwright-core install --with-deps chromium-headless-shell
+          node --input-type=module -e '
+            import { findHeadlessShell } from "./src/pi/browser/browserService.ts";
+            const shell = findHeadlessShell();
+            if (!shell) throw new Error("findHeadlessShell() did not locate chrome-headless-shell");
+            console.log("Resolved Chromium headless shell:", shell);
+          '
+
+      - name: Allow unprivileged user namespaces for Chromium sandbox
+        run: |
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] && [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = "1" ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
+      - name: Run browser tests (serial)
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/browser-tests.txt"
+          node --test --test-concurrency=1 "${files[@]}"
