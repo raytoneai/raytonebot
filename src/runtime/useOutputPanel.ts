@@ -14,6 +14,22 @@ export function sameOutputPanelItem(entry: OutputPanelItem, item: OutputPanelIte
     || (!isVersionedItem(entry) && !isVersionedItem(item) && Boolean(item.workspacePath && entry.workspacePath === item.workspacePath));
 }
 
+/** Remove every tab matching `predicate`, keeping the active tab valid when others remain. */
+export function removeOutputPanelItems(
+  items: readonly OutputPanelItem[],
+  activeItemId: string | undefined,
+  predicate: (item: OutputPanelItem) => boolean,
+): { items: OutputPanelItem[]; activeItemId: string | undefined; changed: boolean } {
+  const next = items.filter((entry) => !predicate(entry));
+  if (next.length === items.length) return { items: items as OutputPanelItem[], activeItemId, changed: false };
+  const nextActive = next.length === 0
+    ? undefined
+    : activeItemId && next.some((entry) => entry.id === activeItemId)
+      ? activeItemId
+      : next[0].id;
+  return { items: next, activeItemId: nextActive, changed: true };
+}
+
 export function useOutputPanel(initialSource: OutputPanelSource) {
   // Closed until asked for, matching the configurator: a run with nothing to show should not
   // hand half the canvas to an empty output panel. Opens on the drawer toggle or on clicking an
@@ -48,18 +64,23 @@ export function useOutputPanel(initialSource: OutputPanelSource) {
     setOutputModalOpen(true);
   }, []);
 
-  const closeItem = useCallback((id: string) => {
+  const closeItems = useCallback((predicate: (item: OutputPanelItem) => boolean) => {
     setItems((current) => {
-      const next = current.filter((entry) => entry.id !== id);
+      const next = current.filter((entry) => !predicate(entry));
+      if (next.length === current.length) return current;
       if (next.length === 0) {
         setOutputModalOpen(false);
         setActiveItemId(undefined);
-      } else if (activeItemId === id) {
-        setActiveItemId(next[0].id);
+      } else {
+        setActiveItemId((currentActive) => removeOutputPanelItems(current, currentActive, predicate).activeItemId);
       }
       return next;
     });
-  }, [activeItemId]);
+  }, []);
+
+  const closeItem = useCallback((id: string) => {
+    closeItems((entry) => entry.id === id);
+  }, [closeItems]);
 
   const showSource = useCallback((nextSource: OutputPanelSource, rightPanelAvailable: boolean) => {
     setSource(nextSource);
@@ -97,6 +118,7 @@ export function useOutputPanel(initialSource: OutputPanelSource) {
     setBrowserAvailable,
     openItem,
     closeItem,
+    closeItems,
     showSource,
     showConsole,
     reset,

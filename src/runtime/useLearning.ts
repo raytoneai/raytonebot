@@ -8,13 +8,13 @@ export function useLearning(active: boolean, authorized = true) {
   const allowed = useRef(authorized); allowed.current = authorized;
   const locked = useRef(false), mounted = useRef(true), generation = useRef(0), reading = useRef<number | undefined>(undefined);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; generation.current++; reading.current = undefined; }; }, []);
-  const accept = useCallback((next: LearningView) => { if (mounted.current) { setState(previous => previous && previous.revision > next.revision ? previous : next); setError(undefined); } }, []);
+  const accept = useCallback((next: LearningView) => { if (mounted.current && allowed.current) { setState(previous => previous && previous.revision > next.revision ? previous : next); setError(undefined); } }, []);
   const refresh = useCallback(async () => {
     if (!allowed.current || !mounted.current || locked.current || reading.current !== undefined) return;
     const visit = ++generation.current;
     reading.current = visit;
-    try { const next = await getLearning(); if (visit === generation.current) accept(next); }
-    catch (failure) { if (mounted.current && visit === generation.current) setError(failure instanceof Error ? failure.message : String(failure)); }
+    try { const next = await getLearning(); if (visit === generation.current && allowed.current) accept(next); }
+    catch (failure) { if (mounted.current && allowed.current && visit === generation.current) setError(failure instanceof Error ? failure.message : String(failure)); }
     finally { if (reading.current === visit) reading.current = undefined; }
   }, [accept]);
   useEffect(() => {
@@ -35,9 +35,9 @@ export function useLearning(active: boolean, authorized = true) {
     const visit = ++generation.current;
     try {
       const next = await updateLearning(action);
-      if (mounted.current && visit === generation.current) accept(next);
+      if (mounted.current && allowed.current && visit === generation.current) accept(next);
     } catch (failure) {
-      if (mounted.current && visit === generation.current) setError(failure instanceof Error ? failure.message : String(failure));
+      if (mounted.current && allowed.current && visit === generation.current) setError(failure instanceof Error ? failure.message : String(failure));
     } finally { locked.current = false; if (mounted.current) setBusy(false); }
   };
   return { state, error, busy, refresh, update };

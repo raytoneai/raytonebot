@@ -19,11 +19,11 @@ export function useObserver(active: boolean) {
         previousEnabled.current = next.enabled;
         setState(next); setError(false);
       }
-    } catch { if (mounted.current && visit === generation.current) setError(true); }
+    } catch { if (mounted.current && allowed.current && visit === generation.current) setError(true); }
     finally { if (reading.current === visit) reading.current = undefined; }
   }, []);
   useEffect(() => {
-    if (!active) { generation.current++; setState(undefined); setError(false); return; }
+    if (!active) { generation.current++; reading.current = undefined; previousEnabled.current = undefined; setState(undefined); setError(false); return; }
     let stopped = false, timer: ReturnType<typeof setTimeout> | undefined;
     const isVisible = () => typeof document === "undefined" || document.visibilityState === "visible";
     const schedule = () => {
@@ -54,8 +54,8 @@ export function useObserver(active: boolean) {
     locked.current = true; reading.current = undefined; setBusy(true); setError(false);
     const visit = ++generation.current;
     try { const result = await updateObserver(action); if (mounted.current && allowed.current && visit === generation.current) return result; }
-    catch { if (mounted.current && visit === generation.current) setError(true); }
-    finally { locked.current = false; if (mounted.current) { setBusy(false); void refresh(); } }
+    catch { if (mounted.current && allowed.current && visit === generation.current) setError(true); }
+    finally { locked.current = false; if (mounted.current) { setBusy(false); if (allowed.current) void refresh(); } }
   };
   return { state, busy, error, refresh, update };
 }

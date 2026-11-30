@@ -210,8 +210,18 @@ export function AgentApp() {
   const { locale } = useLocale();
   const copy = useCopy();
   const controlAuth = useSyncExternalStore(controlPlaneSession.subscribe, controlPlaneSession.getSnapshot);
-  const observer = useObserver(controlAuth.enabled && controlAuth.authenticated && controlAuth.developerScope);
+  const isObserverId = (id?: string) => Boolean(id && id.startsWith("observer:"));
+  const isObserverEntry = (entry: { id: string; systemRole?: string; botId?: string }) =>
+    isObserverConversation(entry) || isObserverId(entry.id);
+  const isObserverAuthorizedNow = () => {
+    const auth = controlPlaneSession.getSnapshot();
+    return auth.enabled && auth.authenticated && auth.developerScope;
+  };
+  const observerAuthorized = controlAuth.enabled && controlAuth.authenticated && controlAuth.developerScope;
+  const observer = useObserver(observerAuthorized);
+  const observerActive = observerAuthorized && observer.state?.enabled !== false;
   const observerHandoffs = useRef(new Map<string, ObserverHandoff>());
+  const observerRunControllers = useRef(new Map<string, AbortController>());
   const observerBot = observer.state?.enabled && observer.state.l2Available && observer.state.systemBot?.id === OBSERVER_BOT_ID ? { ...observer.state.systemBot, model: observer.state.model?.available ? { provider: observer.state.model.provider, model: observer.state.model.model } : undefined } : undefined;
   const frameRef = useRef<HTMLDivElement>(null);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
@@ -224,13 +234,14 @@ export function AgentApp() {
   const outputPanel = useOutputPanel(project.output.source);
   const { rightCollapsed, setRightCollapsed } = outputPanel;
   useEffect(() => {
-    if (!observer.state) return;
-    for (const item of outputPanel.items) {
-      if (!item.observerRef) continue;
-      const finding = observer.state.findings.find(entry => entry.id === item.observerRef!.id);
-      if (!observerOutputMatchesFinding(item, finding)) outputPanel.closeItem(item.id);
-    }
-  }, [observer.state, outputPanel.items, outputPanel.closeItem]);
+    const activeState = observerAuthorized && observer.state?.enabled ? observer.state : undefined;
+    outputPanel.closeItems((item) => {
+      if (!item.observerRef) return false;
+      if (!activeState) return true;
+      const finding = activeState.findings.find(entry => entry.id === item.observerRef!.id);
+      return !observerOutputMatchesFinding(item, finding);
+    });
+  }, [observerAuthorized, observer.state, outputPanel.items, outputPanel.closeItems]);
   const [sessionKeys, setSessionKeys] = useState<Record<string, string>>({});
   const [providerSelectionError, setProviderSelectionError] = useState<string>();
   const providerSelectionPending = useRef(false);
@@ -301,6 +312,9 @@ export function AgentApp() {
       componentMountedRef.current = false;
       summaryRequest.current++;
       syncStoredInFlight.current = undefined;
+      const runningObserver = [...observerRunControllers.current.values()];
+      observerRunControllers.current.clear();
+      for (const controller of runningObserver) controller.abort();
     };
   }, []);
   const storedRunIds = useRef(new Map<string, Set<string>>());
@@ -510,6 +524,123 @@ export function AgentApp() {
   const activeStreamIdRef = useRef(streamId);
   activeStreamIdRef.current = streamId;
   const messageSubmissions = useRef(new Map<string, ComposerDraft>());
+  // Targeted cleanup of Observer / developer-scoped chats & caches when authorization expires
+  // without remounting AgentApp, so active ordinary (non-Observer) chats and streams stay alive.
+  useEffect(() => {
+    if (observerActive) return;
+    observerHandoffs.current.clear();
+    if (observerRunControllers.current.size) {
+      const running = [...observerRunControllers.current.values()];
+      observerRunControllers.current.clear();
+      for (const controller of running) controller.abort();
+    }
+    const observerIds = new Set<string>();
+    for (const entry of piConversations) if (isObserverEntry(entry)) observerIds.add(entry.id);
+    if (isObserverId(activeConversationIdRef.current)) observerIds.add(activeConversationIdRef.current);
+    if (isObserverId(activePiConversationId)) observerIds.add(activePiConversationId);
+    for (const id of storedRunIds.current.keys()) if (isObserverId(id)) observerIds.add(id);
+    for (const id of Object.keys(historyProblems)) if (isObserverId(id)) observerIds.add(id);
+    for (const id of Object.keys(followProblems)) if (isObserverId(id)) observerIds.add(id);
+    for (const [id, draft] of Object.entries(composer.drafts)) if (isObserverId(id) && hasComposerState(draft)) observerIds.add(id);
+    for (const [id, queue] of Object.entries(composer.queues)) if (isObserverId(id) && queue.items.length) observerIds.add(id);
+    for (const id of conversationRuns.awaitingIds) if (isObserverId(id)) observerIds.add(id);
+    for (const id of conversationRuns.runningIds) if (isObserverId(id)) observerIds.add(id);
+    for (const id of conversationRuns.acceptingIds) if (isObserverId(id)) observerIds.add(id);
+    for (const id of transcriptPositions.current.keys()) if (isObserverId(id)) observerIds.add(id);
+    for (const id of approvalAbortRefs.current.keys()) if (isObserverId(id)) observerIds.add(id);
+    if (sourceNotice && isObserverId(sourceNotice.conversationId)) observerIds.add(sourceNotice.conversationId);
+    if (pendingOpen && isObserverId(pendingOpen)) observerIds.add(pendingOpen);
+    if (pendingSource && isObserverId(pendingSource.conversationId)) observerIds.add(pendingSource.conversationId);
+    if (searchTarget && isObserverId(searchTarget.conversationId)) observerIds.add(searchTarget.conversationId);
+    if (composerFocus && isObserverId(composerFocus)) observerIds.add(composerFocus);
+
+    conversationNavigation.lastVisited.current.delete(OBSERVER_BOT_ID);
+    for (const [key, value] of conversationNavigation.lastVisited.current.entries()) {
+      if (observerIds.has(value) || isObserverId(value)) conversationNavigation.lastVisited.current.delete(key);
+    }
+
+    if (observerIds.size === 0) return;
+
+    for (const id of observerIds) {
+      storedRunIds.current.delete(id);
+      transcriptPositions.current.delete(id);
+      const approvalAbort = approvalAbortRefs.current.get(id);
+      if (approvalAbort) {
+        approvalAbort.abort();
+        approvalAbortRefs.current.delete(id);
+      }
+      if (hasComposerState(composer.drafts[id]) || Boolean(composer.queues[id]?.items.length)) {
+        void composer.update(
+          { ...createEphemeralPiConversation(id), botId: OBSERVER_BOT_ID, systemRole: "observer" },
+          () => ({ prompt: "", attachments: [] }),
+          () => ({ items: [] }),
+        );
+      }
+    }
+
+    conversationRuns.reconcileAwaiting([...observerIds].map(id => ({ id, running: false, awaitingUser: false })));
+
+    setHistoryProblems(current => {
+      let changed = false;
+      const next = { ...current };
+      for (const id of observerIds) {
+        if (id in next) { delete next[id]; changed = true; }
+      }
+      return changed ? next : current;
+    });
+    setFollowProblems(current => {
+      let changed = false;
+      const next = { ...current };
+      for (const id of observerIds) {
+        if (id in next) { delete next[id]; changed = true; }
+      }
+      return changed ? next : current;
+    });
+    setSourceNotice(current => current && observerIds.has(current.conversationId) ? undefined : current);
+    setPendingOpen(current => current && observerIds.has(current) ? undefined : current);
+    setPendingSource(current => current && observerIds.has(current.conversationId) ? undefined : current);
+    setSearchTarget(current => current && observerIds.has(current.conversationId) ? undefined : current);
+    setComposerFocus(current => current && observerIds.has(current) ? undefined : current);
+
+    const activeWasObserver = observerIds.has(activeConversationIdRef.current) || observerIds.has(activePiConversationId);
+    const remaining = piConversations.filter(entry => !observerIds.has(entry.id) && !isObserverEntry(entry));
+    if (activeWasObserver) {
+      navigationRequest.current++;
+      const fallback = remaining.find(entry => conversationRuns.has(entry.id))
+        ?? remaining.find(entry => entry.events.length > 0)
+        ?? remaining.find(entry => !entry.stored)
+        ?? createEphemeralPiConversation();
+      setPiConversations(current => {
+        const cleaned = current.filter(entry => !observerIds.has(entry.id) && !isObserverEntry(entry));
+        return cleaned.some(entry => entry.id === fallback.id) ? cleaned : [fallback, ...cleaned];
+      });
+      activeConversationIdRef.current = fallback.id;
+      setActivePiConversationId(fallback.id);
+      setPiEvents([...fallback.events]);
+      outputPanel.reset();
+    } else if (remaining.length !== piConversations.length) {
+      setPiConversations(current => {
+        const cleaned = current.filter(entry => !observerIds.has(entry.id) && !isObserverEntry(entry));
+        return cleaned.length === current.length ? current : (cleaned.length ? cleaned : [createEphemeralPiConversation()]);
+      });
+    }
+  }, [
+    observerActive,
+    piConversations,
+    activePiConversationId,
+    historyProblems,
+    followProblems,
+    sourceNotice,
+    pendingOpen,
+    pendingSource,
+    searchTarget,
+    composerFocus,
+    composer.drafts,
+    composer.queues,
+    conversationRuns.awaitingIds,
+    conversationRuns.runningIds,
+    conversationRuns.acceptingIds,
+  ]);
   const messageBranch = useMessageBranch({ conversation: activePiConversation, enabled: !streamId && !activeObserver, running: piRunning,
     submissions: messageSubmissions.current,
     async onResend(draft, sourceId) {
@@ -579,15 +710,17 @@ export function AgentApp() {
 
   const searchConversations = useCallback(async (query: string, signal: AbortSignal, cursor?: string) => {
     const result = await searchStoredConversations(query, signal, undefined, cursor);
+    const allowObserver = isObserverAuthorizedNow();
+    const conversations = allowObserver ? result.conversations : result.conversations.filter(entry => !isObserverEntry(entry));
     if (!signal.aborted) setPiConversations((current) => {
       const known = new Set(current.map(entry => entry.id));
-      const added = result.conversations.filter(entry => !known.has(entry.id));
+      const added = conversations.filter(entry => !known.has(entry.id));
       return added.length ? [...current, ...added.map(entry => ({ ...entry, events: [], stored: true, ...groupFields(entry) }))] : current;
     });
-    if (!signal.aborted) for (const entry of result.conversations) {
+    if (!signal.aborted) for (const entry of conversations) {
       if (entry.running) void followRun({ ...entry, events: [], stored: true, ...groupFields(entry) });
     }
-    return result;
+    return { ...result, conversations };
   }, []);
 
   // Conversations saved by the host (earlier visits, other browsers, before a restart) appear in
@@ -602,8 +735,10 @@ export function AgentApp() {
     const pending = listStoredConversations()
     .then(({ conversations: stored, unreadable }) => {
       if (!componentMountedRef.current || request !== summaryRequest.current) return;
+      const allowObserver = isObserverAuthorizedNow();
+      const visibleStored = allowObserver ? stored : stored.filter((entry) => !isObserverEntry(entry));
       setHistoryListFailed(unreadable.length > 0);
-      const stubs = stored.filter((entry) => entry.eventCount > 0).map(storedStub);
+      const stubs = visibleStored.filter((entry) => entry.eventCount > 0).map(storedStub);
       setPiConversations((current) => {
         const known = new Set(current.map((entry) => entry.id));
         return [...current.map((entry) => entry.events.length ? entry : stubs.find((stub) => stub.id === entry.id) ?? entry),
@@ -611,17 +746,17 @@ export function AgentApp() {
       });
       // Turns running on the host that this page is not following (begun while it was closed, or
       // started by the host itself: routines, IM chats): pick them up. Following twice is a no-op.
-      const running = new Set(stored.filter((entry) => entry.running).map((entry) => entry.id));
+      const running = new Set(visibleStored.filter((entry) => entry.running).map((entry) => entry.id));
       for (const stub of stubs) if (running.has(stub.id)) void followRun(stub);
       // Background group results get their own persisted turn after the foreground is idle.
-      const selected = stored.find(entry => entry.id === activeConversationIdRef.current);
+      const selected = visibleStored.find(entry => entry.id === activeConversationIdRef.current);
       const loaded = piConversations.find(entry => entry.id === selected?.id);
       if (selected && loaded && !selected.running && !conversationRuns.has(selected.id) && selected.eventCount > loaded.events.length)
         void loadStoredConversation(loaded).catch(() => undefined);
       // The host knows which of them wait on the user, also for an approval announced before this
       // page followed it. A list read just before a new wait must not clear it: a running turn's
       // wait is cleared by its own stream, a finished one's here.
-      conversationRuns.reconcileAwaiting(stored);
+      conversationRuns.reconcileAwaiting(visibleStored);
     })
     .catch(() => { if (componentMountedRef.current && request === summaryRequest.current) setHistoryListFailed(true); })
     .finally(() => { if (syncStoredInFlight.current === pending) syncStoredInFlight.current = undefined; });
@@ -718,6 +853,7 @@ export function AgentApp() {
 
   function openArtifact(request: OutputPanelOpenRequest) {
     const normalized = normalizeOutputPanelRequest(request);
+    if (normalized.observerRef && !isObserverAuthorizedNow()) return;
     // Artifact identity is carried by the event; source ownership comes from the active
     // conversation, never from a display filename. This keeps version lookup scoped when an
     // existing artifact launcher opens a file directly.
@@ -834,10 +970,12 @@ export function AgentApp() {
    */
   const historyLoadsRef = useRef(new Map<string, Promise<EphemeralPiConversation>>());
   function loadStoredConversation(conversation: EphemeralPiConversation) {
+    if (isObserverEntry(conversation) && !isObserverAuthorizedNow()) return Promise.reject(new Error("observer_unauthorized"));
     const pending = historyLoadsRef.current.get(conversation.id);
     if (pending) return pending;
     const load = getStoredConversation(conversation.id)
       .then((stored) => {
+        if (isObserverEntry(conversation) && !isObserverAuthorizedNow()) return conversation;
         setFollowProblems((current) => ({ ...current, [conversation.id]: undefined }));
         setHistoryProblems((current) => ({ ...current, [conversation.id]: stored.incomplete ? "incomplete" : undefined }));
         storedRunIds.current.set(conversation.id, new Set(stored.events.flatMap((event) => event.runId ? [event.runId] : [])));
@@ -855,6 +993,7 @@ export function AgentApp() {
         return loaded;
       })
       .catch((error) => {
+        if (isObserverEntry(conversation) && !isObserverAuthorizedNow()) throw error;
         setPendingSource(current => current?.conversationId === conversation.id ? undefined : current);
         const missing = error instanceof PiRequestError && error.status === 404;
         const unacceptedDraft = composer.restored.some((record) => record.id === conversation.id && !record.hasHistory);
@@ -876,8 +1015,9 @@ export function AgentApp() {
   const createShellConversationStream = (
     lease: ConversationRunLease,
     initial: EphemeralPiConversation,
+    allowCommit: () => boolean = () => true,
   ) => createConversationStream(initial, {
-    isCurrent: () => lease.isCurrent(),
+    isCurrent: () => lease.isCurrent() && allowCommit(),
     commit: conversation => {
       setPiConversations((current) => replacePiConversation(current, conversation));
       if (activeConversationIdRef.current === conversation.id) setPiEvents([...conversation.events]);
@@ -894,12 +1034,16 @@ export function AgentApp() {
     const conversationId = target.id;
     const isGroup = isGroupConversation(target);
     const diagnostic = isObserverConversation(target);
-    if (diagnostic && (!observerBot || !observer.state?.model?.available || context?.attachments?.length || queued?.artifactSubmission)) return false;
+    if (diagnostic && (!isObserverAuthorizedNow() || !observerBot || !observer.state?.model?.available || context?.attachments?.length || queued?.artifactSubmission)) return false;
     // Synchronous guard: state updates land later, so a double submit could slip past `piRunning`.
     const fromDraft = !queued && Boolean(context?.draftSnapshot);
     const lease = conversationRuns.acquire(conversationId, { preparing: true, accepting: fromDraft });
     if (!lease) return false;
     const { controller } = lease;
+    const observerAbort = diagnostic ? new AbortController() : undefined;
+    if (observerAbort) observerRunControllers.current.set(conversationId, observerAbort);
+    const runSignal = observerAbort ? AbortSignal.any([controller.signal, observerAbort.signal]) : controller.signal;
+    const evicted = () => diagnostic && (!isObserverAuthorizedNow() || Boolean(observerAbort?.signal.aborted));
     // A queued follow-up belongs to its conversation's role, whichever one is on screen now.
     const presetId = queued?.agentPreset ?? agentSettings.presetId;
     const nextConversation: EphemeralPiConversation = {
@@ -910,7 +1054,7 @@ export function AgentApp() {
     let promptAttempted = false;
     let reattach = false;
     // The run keeps going when the user opens another conversation; only the one on screen is drawn.
-    const stream = createShellConversationStream(lease, nextConversation);
+    const stream = createShellConversationStream(lease, nextConversation, () => !evicted());
     const runId = queued?.requestId ?? context?.requestId ?? "pi_export_" + crypto.randomUUID();
     messageSubmissions.current.set(runId, { prompt: normalizedPrompt, attachments: (context?.attachments ?? [])
       .map((file, index) => ({ ...file, id: context?.draftSnapshot?.attachmentIds[index] ?? crypto.randomUUID() })) });
@@ -933,7 +1077,7 @@ export function AgentApp() {
         snapshot = await loadStoredConversation(snapshot);
         turnStartEventCount = snapshot.events.length;
       }
-      if (controller.signal.aborted || !lease.isCurrent()) return false;
+      if (runSignal.aborted || !lease.isCurrent() || evicted()) return false;
       stream.replace(snapshot);
       const botId = diagnostic ? OBSERVER_BOT_ID : stream.current.groupHostId ?? conversationBotId(syncedBots.store, stream.current) ?? presetId;
       const targetBot = diagnostic ? observerBot : syncedBots.profiles.find(bot => bot.id === botId);
@@ -956,9 +1100,9 @@ export function AgentApp() {
         }
         attachments.push(uploaded);
       }
-      if (controller.signal.aborted || !lease.isCurrent()) return false;
+      if (runSignal.aborted || !lease.isCurrent() || evicted()) return false;
       if (context?.draftSnapshot) await composer.submitted(stream.current, { requestId: runId, ...context.draftSnapshot });
-      if (controller.signal.aborted || !lease.isCurrent()) return false;
+      if (runSignal.aborted || !lease.isCurrent() || evicted()) return false;
       lease.prepared();
       promptAttempted = true;
       for await (const event of (isGroup ? runGroupTurn : runPiTurn)({
@@ -980,14 +1124,15 @@ export function AgentApp() {
         claudeCodeModelSource: model.settings.claudeCodeModelSource,
         codexModelSource: model.settings.codexModelSource,
         locale,
-      }, { signal: controller.signal })) {
-        if (controller.signal.aborted || !lease.isCurrent()) {
+      }, { signal: runSignal })) {
+        if (runSignal.aborted || !lease.isCurrent() || evicted()) {
           stream.cancel();
           return false;
         }
         if (confirmsPromptAccepted(event)) { observerHandoffs.current.delete(conversationId); if (fromDraft) lease.accepted(); onAccepted(); }
         stream.append(event);
       }
+      if (evicted()) { stream.cancel(); return false; }
       stream.flush();
       // The host titles a new conversation with its model during the first turn.
       if (turnStartEventCount === 0 || isGroupConversation(stream.current)) refreshConversationTitle(conversationId);
@@ -998,6 +1143,10 @@ export function AgentApp() {
       // the error events were appended, and letting it land after the commit below would erase
       // them from the screen.
       stream.cancel();
+      if (!lease.isCurrent() || evicted()) {
+        messageSubmissions.current.delete(runId);
+        return false;
+      }
       if (controller.signal.aborted) {
         // The abort severed the stream, so the server's own wrap-up events never arrive.
         // Close whatever is still open locally (text/tool/reasoning blocks + a cancelled
@@ -1020,9 +1169,13 @@ export function AgentApp() {
         stream.replace(appendPiConversationEvents(stream.current, errorEvents));
       }
     } finally {
-      lease.finish({ handoff: reattach });
+      if (observerAbort && observerRunControllers.current.get(conversationId) === observerAbort) {
+        observerRunControllers.current.delete(conversationId);
+      }
+      if (evicted()) messageSubmissions.current.delete(runId);
+      lease.finish({ handoff: reattach && !evicted() });
     }
-    if (reattach) void followRun(stream.current, { requestId: runId, prompt: normalizedPrompt, onAccepted });
+    if (reattach && !evicted()) void followRun(stream.current, { requestId: runId, prompt: normalizedPrompt, onAccepted });
     // Acceptance clears the composer explicitly; failures before it preserve the draft/files.
     return false;
   }
@@ -1036,45 +1189,50 @@ export function AgentApp() {
   async function followRun(conversation: EphemeralPiConversation, submission?: { requestId: string; prompt: string; onAccepted?: () => void }, preloaded = false) {
     if (!componentMountedRef.current) return;
     const conversationId = conversation.id;
+    const diagnostic = isObserverConversation(conversation);
+    if (diagnostic && !isObserverAuthorizedNow()) return;
     const lease = conversationRuns.acquire(conversationId, { runId: submission?.requestId ?? conversation.activeRunId });
     if (!lease) return;
     const { controller } = lease;
-    const stream = createShellConversationStream(lease, conversation);
+    const observerAbort = diagnostic ? new AbortController() : undefined;
+    if (observerAbort) observerRunControllers.current.set(conversationId, observerAbort);
+    const runSignal = observerAbort ? AbortSignal.any([controller.signal, observerAbort.signal]) : controller.signal;
+    const evicted = () => diagnostic && (!isObserverAuthorizedNow() || Boolean(observerAbort?.signal.aborted));
+    const stream = createShellConversationStream(lease, conversation, () => !evicted());
     let retries = 0;
-    const diagnostic = isObserverConversation(conversation);
     let reload = diagnostic || !preloaded;
     try {
-      while (!controller.signal.aborted) {
+      while (!runSignal.aborted && !evicted()) {
         try {
           // A reconnect always reads again: the host may have moved on while the stream was down.
           let snapshot = stream.current;
           if (diagnostic) {
             // A completed Observer turn has a compact projection, not the old tool-event cursor.
-            snapshot = observerHistoryBaseline(snapshot, await getStoredConversation(conversationId, fetch, controller.signal));
+            snapshot = observerHistoryBaseline(snapshot, await getStoredConversation(conversationId, fetch, runSignal));
           } else if (reload) snapshot = await loadStoredConversation(snapshot);
           reload = true;
-          if (!lease.isCurrent()) { stream.cancel(); return; }
-          if (controller.signal.aborted) break;
+          if (!lease.isCurrent() || evicted()) { stream.cancel(); return; }
+          if (runSignal.aborted) break;
           stream.replace(snapshot);
           lease.bind(stream.current.activeRunId ?? [...stream.current.events].reverse().find(event => event.type === "run.started")?.runId);
           // Saved and live events are the host's stored transcript; rejected prompts are never saved.
           if (submission && conversationHasRequestReceipt(stream.current, submission.requestId)) { lease.accepted(); submission.onAccepted?.(); }
           const requestId = submission && !conversationHasRequestReceipt(stream.current, submission.requestId)
             ? submission.requestId : undefined;
-          for await (const event of followPiTurn(conversationId, stream.current.events.length, { signal: controller.signal, requestId })) {
-            if (!lease.isCurrent()) { stream.cancel(); return; }
-            if (controller.signal.aborted) break;
+          for await (const event of followPiTurn(conversationId, stream.current.events.length, { signal: runSignal, requestId })) {
+            if (!lease.isCurrent() || evicted()) { stream.cancel(); return; }
+            if (runSignal.aborted) break;
             if (event.type === "run.started") lease.bind(event.runId);
             if (event.runId) liveRunIds.current.add(event.runId);
             if (submission && event.runId === submission.requestId) { lease.accepted(); submission.onAccepted?.(); }
             retries = 0;
             stream.append(event);
           }
-          if (!lease.isCurrent()) { stream.cancel(); return; }
+          if (!lease.isCurrent() || evicted()) { stream.cancel(); return; }
           stream.flush();
           if (diagnostic) {
-            const saved = await getStoredConversation(conversationId, fetch, controller.signal);
-            if (!lease.isCurrent()) { stream.cancel(); return; }
+            const saved = await getStoredConversation(conversationId, fetch, runSignal);
+            if (!lease.isCurrent() || evicted()) { stream.cancel(); return; }
             stream.replace(observerHistoryBaseline(stream.current, saved));
             if (submission && conversationHasRequestReceipt(stream.current, submission.requestId)) { lease.accepted(); submission.onAccepted?.(); }
           }
@@ -1082,22 +1240,22 @@ export function AgentApp() {
           if (stream.current.events.filter((event) => event.type === "run.started").length === 1 || isGroupConversation(stream.current)) refreshConversationTitle(conversationId);
           break;
         } catch (error) {
-          if (!lease.isCurrent()) { stream.cancel(); return; }
+          if (!lease.isCurrent() || evicted()) { stream.cancel(); return; }
           stream.flush();
-          if (controller.signal.aborted) break;
+          if (runSignal.aborted) break;
           // A missing conversation or denied access is definitive; a network failure/5xx is not.
           if (error instanceof PiRequestError && error.status < 500) throw error;
           if (++retries >= 5) throw new Error(featureText(locale, "Could not reconnect after 5 attempts. The host task may still be running. Once connected, select this conversation again from the sidebar."));
-          await waitForReconnect(controller.signal, Math.min(1000 * 2 ** (retries - 1), 5000));
+          await waitForReconnect(runSignal, Math.min(1000 * 2 ** (retries - 1), 5000));
         }
       }
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted && !evicted()) {
         // Stopped from here: the host's own wrap-up events are not coming over this stream.
         const closed = appendPiConversationEvents(stream.current, piCancelledTurnEvents(stream.current.events));
         stream.replace(closed);
       }
     } catch (error) {
-      if (!lease.isCurrent()) { stream.cancel(); return; }
+      if (!lease.isCurrent() || evicted()) { stream.cancel(); return; }
       // Connection failure is not a host terminal and must never advance its event cursor.
       setFollowProblems((problems) => ({ ...problems, [conversationId]: {
         message: featureError(locale, error instanceof Error ? error : "Pi runtime failed."),
@@ -1107,6 +1265,9 @@ export function AgentApp() {
           ?? `pi_follow_${Date.now().toString(36)}`,
       } }));
     } finally {
+      if (observerAbort && observerRunControllers.current.get(conversationId) === observerAbort) {
+        observerRunControllers.current.delete(conversationId);
+      }
       lease.finish();
     }
   }
@@ -1239,7 +1400,9 @@ export function AgentApp() {
    */
   /** A slow title service may still be answering when the turn ends: look once more a little later. */
   function refreshConversationTitle(id: string, retry = true) {
+    if (isObserverId(id) && !isObserverAuthorizedNow()) return;
     void getStoredConversationSummary(id).then((summary) => {
+      if (isObserverId(id) && !isObserverAuthorizedNow()) return;
       const { title, titleSource } = summary;
       setPiConversations((current) => current.map((entry) => entry.id === id && (entry.title !== title || summary.group)
         ? { ...entry, title, ...groupFields(summary) } : entry));
@@ -1349,7 +1512,7 @@ export function AgentApp() {
   }
 
   function startObserverConversation() {
-    if (!observerBot || !observer.state?.model?.available) return false;
+    if (!isObserverAuthorizedNow() || !observerBot || !observer.state?.model?.available) return false;
     const conversation: EphemeralPiConversation = { ...createEphemeralPiConversation(`observer:${crypto.randomUUID()}`), botId: OBSERVER_BOT_ID, systemRole: "observer", agentPreset: "assistant" };
     navigationRequest.current++; setPendingOpen(undefined); setPendingSource(undefined); navigatedRef.current = true;
     setPiConversations(current => replacePiConversation(current, conversation));
@@ -1360,6 +1523,7 @@ export function AgentApp() {
   }
 
   function prepareObserverHandoff(handoff: ObserverHandoff, draft: string) {
+    if (!isObserverAuthorizedNow()) return;
     const bot = bots.find(item => item.id === handoff.botId);
     if (!bot || handoff.expiresAt <= Date.now()) return;
     if (!startNewSession(false, undefined, bot)) return;
@@ -1373,6 +1537,7 @@ export function AgentApp() {
 
   /** From settings (a routine's conversation): select it, listing it first if it is new here. */
   function openStoredConversation(conversationId: string, target?: { artifactId?: string; textId?: string; runId?: string }) {
+    if (isObserverId(conversationId) && !isObserverAuthorizedNow()) return;
     const request = ++navigationRequest.current;
     setPendingOpen(undefined);
     setSettingsOpen(false);
@@ -1386,7 +1551,7 @@ export function AgentApp() {
     void listStoredConversations().then(({ conversations: stored }) => {
       if (navigationRequest.current !== request) return;
       const entry = stored.find((item) => item.id === conversationId);
-      if (!entry) { setHistoryListFailed(true); setPendingSource(undefined); return; }
+      if (!entry || (isObserverEntry(entry) && !isObserverAuthorizedNow())) { setHistoryListFailed(true); setPendingSource(undefined); return; }
       setPiConversations((current) => current.some((item) => item.id === entry.id) ? current : [...current, storedStub(entry)]);
       setPendingOpen(conversationId);
       if (entry.running) void followRun(storedStub(entry));
@@ -1400,13 +1565,13 @@ export function AgentApp() {
   }, [pendingOpen, piConversations]);
 
   function selectPiConversation(conversationId: string) {
+    const conversation = piConversations.find((entry) => entry.id === conversationId);
+    if (!conversation || (isObserverEntry(conversation) && !isObserverAuthorizedNow())) return;
     navigationRequest.current++;
     setPendingOpen(undefined);
     setPendingSource(current => current?.conversationId === conversationId ? current : undefined);
     navigatedRef.current = true;
     setDrawerOpen(false);
-    const conversation = piConversations.find((entry) => entry.id === conversationId);
-    if (!conversation) return;
     setStreamId("");
     activeConversationIdRef.current = conversation.id;
     setActivePiConversationId(conversation.id);
@@ -1991,7 +2156,7 @@ export function AgentApp() {
             observerBots={bots}
             onOpenObserverChat={startObserverConversation}
             onObserverHandoff={prepareObserverHandoff}
-            onOpenObserverOutput={item => { openArtifact(item); setSettingsOpen(false); }}
+            onOpenObserverOutput={item => { if (!isObserverAuthorizedNow()) return; openArtifact(item); setSettingsOpen(false); }}
             skills={piRuntimeState ? skills : undefined}
             usage={piRuntimeState ? usage : undefined}
             vault={piRuntimeState ? vault : undefined}
