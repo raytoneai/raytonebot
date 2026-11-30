@@ -1,5 +1,20 @@
 # 08 验收清单
 
+<a id="batch2-2026-11-27"></a>
+
+### 2026-11-27 Batch 2 工程加固、CI、交互与 CSS 瘦身（含 P1 Observer 过期清理，本机验证）
+
+覆盖提交 `5777219`、`ba62313`、`97ed411`、`928dbf3` 及当前工作区的 P1 Observer 自然过期清理修复：
+
+- **构建与静态检查（本机通过）**：`npm run build`（类型检查与前端构建）及 `git diff --check` 通过；首屏打包 CSS 核对由 `343,546 B` 降至 `240,579 B`（-30.0%），删除 `src/styles/agentmatrix.css` 后在用规则与 `[data-style-preset="illustrated"]` / 媒体类保留。
+- **控制面、后端、云入口与 Python 定向回归（本机通过）**：
+  - 控制面会话与鉴权单元测试（`src/pi/controlPlaneAuth.test.ts`、`src/runtime/controlPlaneSession.test.ts`）：覆盖 `trustedEntryAvailable` 透传、云端/本机恢复分支、滑动续期静默更新与响应头/Cookie 刷新、只读非审计 `hasDeveloperScope` 及自然过期不递增 `epoch`。
+  - 客户端、探针、安装器与恢复单测（`src/pi/piClient.test.ts`、`src/pi/cliHarness.test.ts`、`src/pi/engineInstallations.test.ts`、`src/runtime/taskRecovery.test.ts`、`src/runtime/shellGroup.test.ts`）：覆盖 `PiRequestError.code`、审批 401/403 立即抛出、`cliHarness` 强制刷新 generation 防护、`install_timeout` 优先级与有界 `dispose()`、日语恢复关键词及侧栏/导航回归。
+  - 云入口与 Python 套件：`node scripts/cloud-preview.mjs --check`（覆盖最右侧 `X-Forwarded-For` 分 IP + 全局限流、10 秒登录体超时及登出清 Cookie）、`node --test scripts/cloudflare/vps-worker.test.mjs`、`python3 -m unittest discover -s scripts/vps -p 'test_*.py'`（含 `/opt/raytone-engines/.install.lock` 与 `visudo -cf` 原子 sudoers 安装）、`python3 -m unittest discover -s scripts/agentsphere -p 'test_*.py'`（含严格布尔 `passwordLogin` 校验与 `/__raytone/login` 探针）。
+- **CI 配置预检（本机通过）**：[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) 通过 YAML 与 shell 语法检查及测试拆分预演，覆盖 `npm run build`、并行单测 + 串行（`--test-concurrency=1`）Chromium 浏览器测试、`cloud-preview --check`、`vps-worker` 与 VPS/AgentSphere Python 套件。
+- **浏览器专项回归（本机通过）**：相关 Chromium 浏览器回归覆盖环境检查、顶栏入口、设置分区与交互、移动端 240px 抽屉与 390px 触发器标签，以及本批 P1 跨组件回归（验证自然会话过期清除 DOM 中的 Observer 证据面板与 Observer 诊断会话/开发者缓存，同时保持普通聊天流不中断）。
+- **未验证与边界**：尚未推送触发远端 GitHub Actions 完整 CI 运行，也未重新部署至线上 VPS 或 AgentSphere 实例；远端 sudoers/安装器锁、线上云密码入口限流、公网浏览器交互及真实外部模型调用均待推送／部署后另行验证。
+
 ### 2026-11-09 Agent 环境刷新与四项修复集成
 
 - `node --test --test-concurrency=1 src/runtime/agentEnvironmentRefresh.browser.test.ts src/runtime/agentEnvironment.browser.test.ts`：2 项通过；新用例覆盖历史安装仅检查一次、首次读取期间完成、同一安装从运行到终态、关闭重开后的迟到结果、读取失败／15 秒超时、安装请求取消首次读取及无安装客户端。

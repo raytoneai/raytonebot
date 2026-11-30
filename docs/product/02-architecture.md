@@ -10,7 +10,7 @@
 
 [Observer 方案](13-observer.md) 在原 Node host 内区分现有无工具 RSL、无工具 L1 统计解释和带受控查询的 L2 诊断。`src/pi/observer/` 管理私有状态、版本、查询、统计、专用 Pi 装配与调度；`src/pi/learning/` 保留经验提议/审核/复用。原设置、侧栏、聊天及 Output 承担界面，系统身份固定为 `system:observer`，私有会话使用 `observer:` 前缀，不写入普通 Bot store 或原生会话。
 
-`controlPlaneAuth.ts` 在原 HTTP host 检查短期 HttpOnly 用户会话；写入使用 `x-raytonebot-csrf`，开发者范围单独授予。`/auth/exchange`、`/auth/session`、`/auth/developer/grant|revoke`、`/auth/logout` 均在 `/__agentcanvas/pi` 下。本机入口只经交互 Vite 主机直接打开的一次性 fragment 提供；云端交换依赖原入口已验证的请求上下文，不信任外部自报身份头。前端凭据不持久化，撤销/退出会清除私有视图并终止读取。元数据审计位于同级 `<dataDir>.control-plane/`；无匿名管理写兼容。完整清单见 [14](14-control-plane-inventory.md)。
+`controlPlaneAuth.ts` 在原 HTTP host 检查短期 HttpOnly 用户会话；写入使用 `x-raytonebot-csrf`，开发者范围单独授予。`/auth/exchange`、`/auth/session`、`/auth/developer/grant|revoke`、`/auth/logout` 均在 `/__agentcanvas/pi` 下。本机入口只经交互 Vite 主机直接打开的一次性 fragment 提供；云端交换依赖原入口已验证的请求上下文，不信任外部自报身份头。会话及鉴权错误响应返回 `trustedEntryAvailable`，设置页据此区分云端可信入口重授权与本机 `npm run dev` 恢复指引；滑动续期通过 `x-raytonebot-session-expires` 响应头与 Cookie 静默更新到期时间；`hasDeveloperScope` 提供只读、不写审计记录的开发者范围检查。前端凭据不持久化，显式退出或撤销开发者范围会关闭活动流并重挂载以清除私有视图；自然会话过期（`control_session_expired`）则在不全量重挂载、不中断普通聊天与输出流的前提下，中止开发者作用域请求并定向清除 Observer 证据面板、活跃 Observer 诊断会话及开发者作用域/RSL 缓存。Observer 前端轮询同时受页面可见性门控。元数据审计位于同级 `<dataDir>.control-plane/`；无匿名管理写兼容。完整清单见 [14](14-control-plane-inventory.md)。
 
 `GET /observer` 返回状态、预算与 finding 列表，`POST /observer` 承担设置、L1、停止、审核、删除、交接、经验提议及手动 `record_implementation` / `record_effect`；`GET /observer/findings/:id?revision=` 与 `/observer/evidence?findingId=&revision=&evidenceId=` 提供开发者回查。`GET /observer/follow-up-sources?cursor=&limit=&query=` 在同一开发者授权下返回有界普通会话轮次元数据，供后续记录选择；不返回正文。L2 的 prompt/stop/history/search/live 复用既有路径并检查系统身份及开发者范围；查询仅是绑定运行的内部能力，不存在任意查询执行 HTTP API。
 
@@ -80,11 +80,11 @@
 
 ## Agent 环境检查（2026-11-03）
 
-同一分类还提供显式「安装 / 重新安装」。`GET /__agentcanvas/pi/agent-installations` 读取部署能力与最后任务，`POST` 仅接受 `engineId/requestId`，要求用户控制会话、Origin/CSRF 和读取请求体后的授权复核。`engineInstallations.ts` 管理互斥、空闲检查、持久请求去重和任务状态；`<dataDir>/installations/state.json` 保存最近 20 项，不保存输出、秘密或命令。关闭界面继续执行，重启标记中断而不重放。Controller 阻止安装期间的新运行，VPS 发布检查也拒绝活跃安装。
+同一分类还提供显式「安装 / 重新安装」。`GET /__agentcanvas/pi/agent-installations` 读取部署能力与最后任务，`POST` 仅接受 `engineId/requestId`，要求用户控制会话、Origin/CSRF 和读取请求体后的授权复核。`engineInstallations.ts` 管理互斥、空闲检查、持久请求去重和任务状态，保留 `install_timeout` 优先于 `interrupted` 并约束 `dispose()` 有界退出；`<dataDir>/installations/state.json` 保存最近 20 项，不保存输出、秘密或命令。关闭界面继续执行，重启标记中断而不重放。Controller 阻止安装期间的新运行，VPS 发布检查也拒绝活跃安装。
 
-Linux VPS 通过 root 所有 `/usr/local/sbin/raytonebot-install-engine` 与 `/etc/raytonebot-engine-installers.json` 提供能力；精确 sudo 规则只允许 `user` 请求登记 ID。官方 npm 包、固定兼容版本、命令与文档来源由可信部署更新 `scripts/vps/engine-installers.json`，不是浏览器参数。包及安装脚本以独立 `raytone-installer` 身份、干净环境和独立 HOME 执行，使用官方 npm registry；固定超时和退出清理覆盖子进程。完整性/版本和 CLI 检查后，将只读安装树放到 `/opt/raytone-engines/`，原子替换 `/usr/local/bin/` 链接，旧目标保留。仅支持链接或缺失入口，拒绝覆盖普通文件；拒绝安装树向外的符号链接/硬链接和特殊文件。Pi SDK 随应用管理，没有单独安装按钮；未配置该能力的其他主机显示未启用。安装不等于登录、模型服务或隔离权限就绪，完成后仍执行原环境检查。扩展实际 Agent 时，共用上述计划和状态契约，增加适配器、目录项及部署安装计划，不为示例 Agent 预建占位功能。
+Linux VPS 通过 root 所有 `/usr/local/sbin/raytonebot-install-engine` 与 `/etc/raytonebot-engine-installers.json` 提供能力；`scripts/vps/setup_engine_installer.py` 以 dotfile 暂存、`visudo -cf` 校验和原子替换写入 `/etc/sudoers.d/raytonebot-engine-installer`，精确 sudo 规则只允许 `user` 请求登记 ID；安装器互斥锁位于可信根目录下的 `/opt/raytone-engines/.install.lock`。官方 npm 包、固定兼容版本、命令与文档来源由可信部署更新 `scripts/vps/engine-installers.json`，不是浏览器参数。包及安装脚本以独立 `raytone-installer` 身份、干净环境和独立 HOME 执行，使用官方 npm registry；固定超时和退出清理覆盖子进程。完整性/版本和 CLI 检查后，将只读安装树放到 `/opt/raytone-engines/`，原子替换 `/usr/local/bin/` 链接，旧目标保留。仅支持链接或缺失入口，拒绝覆盖普通文件；拒绝安装树向外的符号链接/硬链接和特殊文件。Pi SDK 随应用管理，没有单独安装按钮；未配置该能力的其他主机显示未启用。安装不等于登录、模型服务或隔离权限就绪，完成后仍执行原环境检查。扩展实际 Agent 时，共用上述计划和状态契约，增加适配器、目录项及部署安装计划，不为示例 Agent 预建占位功能。
 
-原 SettingsDialog 的「Agent 环境」分类复用 `GET /__agentcanvas/pi/state?refreshHarnesses=1`，普通用户控制会话保护不变。`harnesses` 保留既有 `id/available/version/error`，新增可选 `issue/checkedAt`；旧调用与缺省预览保持兼容。手动检查跳过 60 秒的已完成缓存，正在运行的同一主机探针被合并；版本命令限时 8 秒、输出上限 16 KiB，使用去秘密环境，仅执行主机固定注册命令。Pi 校验部署隔离条件并初始化 SDK 状态；CLI 校验版本命令、适配器前置要求和部署隔离检查。就绪不等于模型凭据/登录可用、真实任务成功或完整隔离专项验收。
+原 SettingsDialog 的「Agent 环境」分类复用 `GET /__agentcanvas/pi/state?refreshHarnesses=1`，普通用户控制会话保护不变。`harnesses` 保留既有 `id/available/version/error`，新增可选 `issue/checkedAt`；旧调用与缺省预览保持兼容。手动检查跳过 60 秒的已完成缓存，并通过 generation 防护避免迟到的旧探针覆盖新刷新，正在运行的普通探针被合并；版本命令限时 8 秒、输出上限 16 KiB，使用去秘密环境，仅执行主机固定注册命令。Pi 校验部署隔离条件并初始化 SDK 状态；CLI 校验版本命令、适配器前置要求和部署隔离检查。就绪不等于模型凭据/登录可用、真实任务成功或完整隔离专项验收。
 
 通用扩展入口：`src/pi/harnessCatalog.ts` 的 `AGENT_HARNESSES` 维护支持的引擎 ID、名称和运行方式；`cliHarnessConfig.ts` 的 `CLI_HARNESS_COMMANDS` 维护 CLI 入口、主机覆盖变量及版本参数；`cliHarness.ts` 的 `harnessRequirements` 挂载引擎特有检查，返回统一原因码。新增 Agent 同时接入其运行适配器和对应检查，不把示例引擎名称当作封闭列表，不允许前端传入任意检测命令。设置页按目录遍历统一状态；共享身份校验亦读取该目录。
 
@@ -376,10 +376,11 @@ AgentSphere 沙箱
 | `src/agentmatrix/**` | 自有的协议、图标与开发场景适配 | 保留实际消费者；旧客户端/投影器已清理，见 [04](04-dependency-exit.md) |
 | `src/export/scaffoldManifest.ts`、`src/preview-runner/PreviewRunner.ts` | 类型兼容入口 | 满足穷举 registry 的类型引用，不包含旧导出/预览运行逻辑 |
 | `scripts/**` | 自有 | 检查与部署脚本 |
+| `.github/workflows/ci.yml` | 自有 | GitHub Actions CI：构建、`cloud-preview --check`、`vps-worker`、VPS/AgentSphere Python 套件，以及按 `package.json` 拆分的并行单测与串行 Chromium 浏览器测试 |
 
 ## 安全边界
 
-- AgentSphere 公网入口使用 Basic Auth 或 control handoff cookie，加严格 Host/Origin 校验。独立测试可显式开启 `RAYTONEBOT_PASSWORD_LOGIN=1`，由同一入口的 `POST /__raytone/login` 校验同源密码表单并签发原有会话，静态资源和 API 继续统一鉴权；配置及限制见[运维手册](06-deployment-runbook.md#临时密码测试入口)。AgentMatrix 首期使用 PreviewProxy 入口适配，已知鉴权偏离见 [部署记录](../agentmatrix-deployment.md)；不能把它视为稳定生产鉴权已完成。
+- AgentSphere 公网入口使用 Basic Auth 或 control handoff cookie，加严格 Host/Origin 校验。独立测试可显式开启 `RAYTONEBOT_PASSWORD_LOGIN=1`，由同一入口的 `POST /__raytone/login` 校验同源密码表单并签发原有会话，按可信代理最右侧 `X-Forwarded-For` 执行分 IP 限流与全局限流并限制 10 秒请求体超时；`/__raytone/logout` 与返回 200 的 `/__agentcanvas/pi/auth/logout` 同步清除云端会话 Cookie；`scripts/agentsphere/deploy.py` 严格校验布尔 `passwordLogin` 并探测 `/__raytone/login`。静态资源和 API 继续统一鉴权；配置及限制见[运维手册](06-deployment-runbook.md#临时密码测试入口)。AgentMatrix 首期使用 PreviewProxy 入口适配，已知鉴权偏离见 [部署记录](../agentmatrix-deployment.md)；不能把它视为稳定生产鉴权已完成。
 - 审批是 UX 闸门，不是操作系统隔离。AgentSphere 的 microVM、UID 与网络规则承担隔离；本机和首期 AgentMatrix 部署不具备同等边界。
 - 浏览器 bundle 里不得出现任何 key；`E2B_API_KEY` / `ARIADRA_API_KEY` 只由受信任的部署脚本/服务持有。
 

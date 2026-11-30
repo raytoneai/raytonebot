@@ -1,5 +1,17 @@
 # 03 路线图与进度
 
+### 2026-11-27 工程加固、CI、交互打磨与 CSS 瘦身（Batch 2 + P1 Observer 过期清理，本机实现）
+
+- **控制面恢复、安装器、云密码入口与轮询加固（`5777219` + 工作区 P1 Observer 过期清理）**：
+  - 控制面会话与错误响应补充布尔 `trustedEntryAvailable`，设置页据此区分云端可信入口重授权与本机 `npm run dev`（交互终端 `a` + Enter 或重启）恢复指引；滑动续期静默更新到期时间并刷新响应头/Cookie；新增只读非审计 `hasDeveloperScope` 检查。
+  - 自然会话过期（`control_session_expired`）不再自增 `epoch` 或全量重挂载应用，保持正在进行的普通聊天与输出流不断开，同时中止开发者作用域请求并定向清理 Observer 证据面板、活跃 Observer 诊断会话及开发者作用域/RSL 缓存（P1 回归修复；显式退出或撤销开发者范围仍关闭流并重挂载）。
+  - `PiRequestError` 保留服务端 `code`，`submitPiApproval` 遇到 401/403 立即抛出不再误转重试；`cliHarness` 强制刷新增加 generation 防护；`engineInstallations` 保留 `install_timeout` 不被 `interrupted` 覆盖并使 `dispose()` 有界退出；VPS 安装器锁迁至 `/opt/raytone-engines/.install.lock`，`setup_engine_installer.py` 改为 dotfile 暂存 + `visudo -cf` 校验 + 原子替换写入 sudoers。
+  - `scripts/cloud-preview.mjs` 密码登录增加按可信代理最右侧 `X-Forwarded-For` 分 IP 限流、全局限流、10 秒请求体超时与登出清理会话 Cookie；`scripts/agentsphere/deploy.py` 严格校验布尔 `passwordLogin` 并增加 `/__raytone/login` 探针；Observer 轮询受页面可见性门控，`syncStoredConversations` 在途去重，`taskRecovery` 补齐日语恢复关键词。
+- **GitHub Actions CI（`ba62313`）**：新增 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)，在 `ubuntu-latest`（Node 22 / Python 3.12）覆盖 `npm run build`、按 `package.json` 动态拆分并行非浏览器单测与串行（`--test-concurrency=1`）Chromium 浏览器测试、`node scripts/cloud-preview.mjs --check`、`scripts/cloudflare/vps-worker.test.mjs` 及 VPS / AgentSphere Python 套件。
+- **侧栏／移动端发现性、设置页打磨与按需加载（`97ed411`）**：`.session-bot-rail` 增加显式 `+` 新建 Bot 按钮，移动端抽屉拓宽至 240px 并显示标签；保留 `.shell-agent[aria-disabled="true"]`，修复 hover/active 样式并补齐点击提示；`HeaderAgent` 与 `GroupHeader` 历史入口改用 `<PanelRight>` 并在资料区增加只读模型行；fixture 与未鉴权状态跳过 Bot/Provider 后台轮询；打磨设置各分区样式与排布；`BotEditor` 改为 `React.lazy` 按需加载。
+- **CSS 瘦身、移动端标签恢复与 `ThinkingOrb` 按预设门控（`928dbf3`）**：删除 `src/styles/agentmatrix.css`（3 条在用规则迁入 `src/styles/app.css`），清理 `app.css` 死规则并保留 `[data-style-preset="illustrated"]` 与在用媒体样式，恢复 390px 移动端触发器标签，`ReasoningIndicator` 仅在 `illustrated` 预设挂载 `ThinkingOrb`；首屏打包 CSS 由 `343,546 B` 降至 `240,579 B`（-30.0%）。
+- **验证范围与限制**：本机 `npm run build`、定向单元／Chromium 浏览器／Python 与 `cloud-preview --check` 套件通过，详情见 [08 验收记录](08-acceptance.md#batch2-2026-11-27)。尚未推送或部署，GitHub Actions 完整 CI 运行及线上云端／VPS 重新部署验证仍待推送／发布后执行。
+
 ### 2026-11-09 Agent 环境首轮刷新去重
 
 - 打开环境设置时，先完成一次安装状态读取，再执行一次环境检查；历史已完成安装不再触发重复探针，后续正在运行的安装进入终态时仍会刷新。读取失败／15 秒超时仍触发首轮检查，关闭重开和安装请求中断读取后均保留正确的刷新时机。
