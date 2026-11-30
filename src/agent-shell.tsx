@@ -220,6 +220,8 @@ export function AgentApp() {
   const observerAuthorized = controlAuth.enabled && controlAuth.authenticated && controlAuth.developerScope;
   const observer = useObserver(observerAuthorized);
   const observerActive = observerAuthorized && observer.state?.enabled !== false;
+  const observerActiveRef = useRef(observerActive);
+  observerActiveRef.current = observerActive;
   const observerHandoffs = useRef(new Map<string, ObserverHandoff>());
   const observerRunControllers = useRef(new Map<string, AbortController>());
   const observerBot = observer.state?.enabled && observer.state.l2Available && observer.state.systemBot?.id === OBSERVER_BOT_ID ? { ...observer.state.systemBot, model: observer.state.model?.available ? { provider: observer.state.model.provider, model: observer.state.model.model } : undefined } : undefined;
@@ -270,6 +272,8 @@ export function AgentApp() {
   const syncStoredInFlight = useRef<Promise<void> | undefined>(undefined);
   const [sourceNotice, setSourceNotice] = useState<{ conversationId: string; message: string }>();
   const [agentSettings, setAgentSettings] = useState<AgentSettings>(loadAgentSettings);
+  const agentSettingsRef = useRef(agentSettings);
+  agentSettingsRef.current = agentSettings;
   const [runOutcome, setRunOutcome] = useState<RunOutcomeFace>();
   const { store: botStore, profiles: bots, revision: botRevision, error: botLoadError } = useBotProfiles();
   const [botSaving, setBotSaving] = useState(false);
@@ -609,7 +613,12 @@ export function AgentApp() {
       const fallback = remaining.find(entry => conversationRuns.has(entry.id))
         ?? remaining.find(entry => entry.events.length > 0)
         ?? remaining.find(entry => !entry.stored)
-        ?? createEphemeralPiConversation();
+        ?? { ...createEphemeralPiConversation(), agentPreset: bots[0]?.presetId ?? "assistant" };
+      const fallbackBotId = fallback.groupHostId ?? conversationBotId(botStore, fallback);
+      const fallbackBot = fallbackBotId ? knownBots.find(bot => bot.id === fallbackBotId) : undefined;
+      const fallbackPreset: AgentPresetId = isAgentPresetId(fallback.agentPreset)
+        ? fallback.agentPreset
+        : fallbackBot?.presetId ?? bots[0]?.presetId ?? "assistant";
       setPiConversations(current => {
         const cleaned = current.filter(entry => !observerIds.has(entry.id) && !isObserverEntry(entry));
         return cleaned.some(entry => entry.id === fallback.id) ? cleaned : [fallback, ...cleaned];
@@ -617,6 +626,11 @@ export function AgentApp() {
       activeConversationIdRef.current = fallback.id;
       setActivePiConversationId(fallback.id);
       setPiEvents([...fallback.events]);
+      if (agentSettingsRef.current.presetId !== fallbackPreset) {
+        const nextSettings = { ...agentSettingsRef.current, presetId: fallbackPreset };
+        setAgentSettings(nextSettings);
+        saveAgentSettings(nextSettings);
+      }
       outputPanel.reset();
     } else if (remaining.length !== piConversations.length) {
       setPiConversations(current => {
@@ -628,6 +642,9 @@ export function AgentApp() {
     observerActive,
     piConversations,
     activePiConversationId,
+    botStore,
+    bots,
+    knownBots,
     historyProblems,
     followProblems,
     sourceNotice,
@@ -709,15 +726,19 @@ export function AgentApp() {
   }, [composer.restored, piConversations]);
 
   const searchConversations = useCallback(async (query: string, signal: AbortSignal, cursor?: string) => {
+    const authBefore = controlPlaneSession.getSnapshot();
+    if (authBefore.enabled && !authBefore.authenticated) return { conversations: [], unreadable: [] };
     const result = await searchStoredConversations(query, signal, undefined, cursor);
-    const allowObserver = isObserverAuthorizedNow();
+    const authAfter = controlPlaneSession.getSnapshot();
+    if (signal.aborted || (authAfter.enabled && !authAfter.authenticated)) return { conversations: [], unreadable: [] };
+    const allowObserver = isObserverAuthorizedNow() && observerActiveRef.current;
     const conversations = allowObserver ? result.conversations : result.conversations.filter(entry => !isObserverEntry(entry));
-    if (!signal.aborted) setPiConversations((current) => {
+    setPiConversations((current) => {
       const known = new Set(current.map(entry => entry.id));
       const added = conversations.filter(entry => !known.has(entry.id));
       return added.length ? [...current, ...added.map(entry => ({ ...entry, events: [], stored: true, ...groupFields(entry) }))] : current;
     });
-    if (!signal.aborted) for (const entry of conversations) {
+    for (const entry of conversations) {
       if (entry.running) void followRun({ ...entry, events: [], stored: true, ...groupFields(entry) });
     }
     return { ...result, conversations };
@@ -1820,7 +1841,8 @@ export function AgentApp() {
         onManageProviders={() => openSettings("providers")}
       />
     )}</div>,
-    searchConversations: streamId ? undefined : searchConversations,
+    searchConversations: streamId || (controlAuth.enabled && !controlAuth.authenticated) ? undefined : searchConversations,
+    searchCacheScope: observerActive,
     onDeleteSession: streamId ? undefined : deletePiConversation,
     onRenameSession: streamId ? undefined : renamePiConversation,
     runningSessionIds: runningConversationIds,

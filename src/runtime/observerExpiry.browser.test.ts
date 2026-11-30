@@ -146,10 +146,13 @@ test("natural control_session_expired clears Observer evidence, Observer chat, a
     observerRunning: false,
     ordinaryResponse: undefined as ServerResponse | undefined,
     observerResponse: undefined as ServerResponse | undefined,
+    searchMoreResponse: undefined as ServerResponse | undefined,
     ordinaryLiveOpened: 0,
     ordinaryLiveClosed: 0,
     observerLiveOpened: 0,
     observerLiveClosed: 0,
+    searchMoreOpened: 0,
+    searchMoreAborted: 0,
   };
 
   const pageHtml = `<meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module">
@@ -293,6 +296,29 @@ test("natural control_session_expired clears Observer evidence, Observer chat, a
             };
 
             if (path === "/__agentcanvas/pi/conversations" && req.method === "GET") {
+              const query = requestUrl.searchParams.get("query");
+              if (query) {
+                const cursor = requestUrl.searchParams.get("cursor");
+                if (cursor) {
+                  state.searchMoreOpened++;
+                  res.once("close", () => { if (!res.writableEnded) state.searchMoreAborted++; });
+                  state.searchMoreResponse = res;
+                  return;
+                }
+                const matches = /observer|secret|diagnos/i.test(query)
+                  ? [{
+                      ...observerSummary,
+                      matches: [{
+                        textId: "obs-a1",
+                        role: "assistant",
+                        snippet: "SECRET-OBSERVER-SEARCH-SNIPPET",
+                        timestamp: 40,
+                      }],
+                    }]
+                  : [];
+                json(res, { conversations: matches, unreadable: [], ...(matches.length ? { nextCursor: "obs-cursor-2" } : {}) });
+                return;
+              }
               json(res, { conversations: [ordinarySummary, observerSummary], unreadable: [] });
               return;
             }
@@ -544,6 +570,35 @@ test("natural control_session_expired clears Observer evidence, Observer chat, a
         assert.equal(after.conversationId, "ordinary_live", "active view switches cleanly from evicted Observer chat to active ordinary conversation");
         assert.equal(await composer.inputValue(), "", "Observer draft must not leak into the fallback conversation");
 
+        // Typing a draft after falling back from Observer to planner must persist planner (not assistant) in IndexedDB.
+        await composer.fill("Planner draft after expiry");
+        assert.equal(await composer.inputValue(), "Planner draft after expiry");
+        const savedDraft = await page.waitForFunction(async () => {
+          const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const req = indexedDB.open("raytonebot-drafts", 1);
+            req.onupgradeneeded = () => {
+              if (!req.result.objectStoreNames.contains("drafts")) req.result.createObjectStore("drafts", { keyPath: "id" });
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          try {
+            const record = await new Promise<any>((resolve, reject) => {
+              const req = db.transaction("drafts").objectStore("drafts").get("ordinary_live");
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            });
+            return record?.draft?.prompt === "Planner draft after expiry" ? record : null;
+          } finally {
+            db.close();
+          }
+        });
+        const persistedRecord = await savedDraft.jsonValue() as { id: string; conversation: { id: string; agentPreset?: string }; draft: { prompt: string } };
+        assert.equal(persistedRecord.id, "ordinary_live");
+        assert.equal(persistedRecord.conversation.agentPreset, "planner", "fallback conversation preset must be restored to planner, not stale assistant");
+        const storedPreset = await page.evaluate(() => JSON.parse(localStorage.getItem("raytonebot.agentSettings") ?? "{}").presetId);
+        assert.equal(storedPreset, "planner", "persisted agentSettings.presetId must match fallback conversation");
+
         // Observer live stream must be aborted/closed, while ordinary background stream stays open and streams new chunks.
         const closeDeadline = Date.now() + 5_000;
         while (state.observerLiveClosed < 1 && Date.now() < closeDeadline) {
@@ -571,6 +626,105 @@ test("natural control_session_expired clears Observer evidence, Observer chat, a
         }
         throw error;
       } finally {
+        await page.close();
+      }
+    });
+
+    await t.test("expiry clears cached Observer search results and aborts in-flight pagination while keeping ordinary stream alive", async () => {
+      state.expired = false;
+      state.observerRunning = false;
+      state.ordinaryResponse = undefined;
+      state.observerResponse = undefined;
+      state.searchMoreResponse = undefined;
+      state.ordinaryLiveOpened = 0;
+      state.ordinaryLiveClosed = 0;
+      state.searchMoreOpened = 0;
+      state.searchMoreAborted = 0;
+
+      const page = await browser!.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+      page.setDefaultTimeout(10_000);
+      const pageErrors: string[] = [];
+      const consoleErrors: string[] = [];
+      page.on("pageerror", err => pageErrors.push(err.message));
+      page.on("console", msg => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
+      try {
+        await page.goto(`${base}observer-expiry-test`);
+        await page.waitForFunction(() => Boolean((window as any).__controlPlaneSession?.getSnapshot()?.developerScope));
+
+        const deadline = Date.now() + 5_000;
+        while (!state.ordinaryResponse && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+        assert.ok(state.ordinaryResponse, "ordinary conversation live stream should attach");
+
+        await page.locator(".shell-agent", { hasText: BOT_NAMES.planner }).first().click();
+        await page.waitForFunction(() => document.querySelector(".preview-frame")?.getAttribute("data-conversation-id") === "ordinary_live");
+        await page.getByText("Ordinary chunk before expiry.").waitFor();
+
+        // Open right-panel history search in "all" scope via keyboard shortcut and search for Observer content.
+        await page.keyboard.press("Control+k");
+        const searchInput = page.locator(".session-history-search input");
+        await searchInput.waitFor();
+        await searchInput.fill("SECRET");
+
+        const historyPanel = page.locator(".session-history-panel");
+        await historyPanel.getByText("Private Observer diagnosis").waitFor();
+        await historyPanel.getByText("SECRET-OBSERVER-SEARCH-SNIPPET").waitFor();
+        const loadMoreBtn = historyPanel.getByRole("button", { name: "Load more", exact: true });
+        await loadMoreBtn.waitFor();
+
+        // Start an in-flight pagination request before triggering expiry.
+        await loadMoreBtn.click();
+        const moreDeadline = Date.now() + 5_000;
+        while (state.searchMoreOpened < 1 && Date.now() < moreDeadline) await new Promise(resolve => setTimeout(resolve, 10));
+        assert.equal(state.searchMoreOpened, 1, "expected in-flight search pagination request");
+
+        const epochBefore = await page.evaluate(() => (window as any).__controlPlaneSession.getSnapshot().epoch);
+        const mountsBefore = await page.evaluate(() => (window as any).__mountCount);
+
+        // Trigger natural control_session_expired.
+        state.expired = true;
+        await page.evaluate(async () => {
+          await (window as any).__controlPlaneSession.request("/__agentcanvas/pi/config", { method: "POST" });
+        });
+
+        await page.locator(".control-auth-banner").waitFor();
+        await page.waitForFunction(() => {
+          const text = document.body.textContent ?? "";
+          return !text.includes("Private Observer diagnosis")
+            && !text.includes("SECRET-OBSERVER-SEARCH-SNIPPET");
+        });
+
+        const abortDeadline = Date.now() + 5_000;
+        while (state.searchMoreAborted < 1 && Date.now() < abortDeadline) await new Promise(resolve => setTimeout(resolve, 10));
+        assert.ok(state.searchMoreAborted >= 1, "in-flight search pagination must abort on expiry");
+        assert.equal(await historyPanel.getByText("Private Observer diagnosis").count(), 0);
+        assert.equal(await historyPanel.getByText("SECRET-OBSERVER-SEARCH-SNIPPET").count(), 0);
+        assert.equal(await historyPanel.getByRole("button", { name: "Load more", exact: true }).count(), 0);
+
+        const after = await page.evaluate(() => ({
+          snapshot: (window as any).__controlPlaneSession.getSnapshot(),
+          mounts: (window as any).__mountCount,
+          conversationId: document.querySelector(".preview-frame")?.getAttribute("data-conversation-id"),
+        }));
+        assert.equal(after.snapshot.authenticated, false);
+        assert.equal(after.snapshot.developerScope, false);
+        assert.equal(after.snapshot.code, "control_session_expired");
+        assert.equal(after.snapshot.epoch, epochBefore, "natural expiry must not increment epoch");
+        assert.equal(after.mounts, mountsBefore, "AgentApp must not remount");
+        assert.equal(after.conversationId, "ordinary_live");
+        assert.equal(state.ordinaryLiveClosed, 0, "ordinary live stream must remain open after expiry");
+
+        sendOrdinary(event("text.delta", "ordinary-run", { textId: "ord-a1", delta: " Stream kept going after search cache clear!" }, 7));
+        sendOrdinary(event("text.finished", "ordinary-run", { textId: "ord-a1" }, 8));
+        sendOrdinary(event("run.finished", "ordinary-run", { status: "success" }, 9), true);
+        await page.getByText("Stream kept going after search cache clear!").waitFor();
+        assert.deepEqual(pageErrors, []);
+      } catch (error) {
+        if (pageErrors.length || consoleErrors.length) {
+          throw new Error(`${error instanceof Error ? error.message : String(error)}\npageErrors=${JSON.stringify(pageErrors)}\nconsoleErrors=${JSON.stringify(consoleErrors)}`);
+        }
+        throw error;
+      } finally {
+        (state.searchMoreResponse as ServerResponse | undefined)?.end();
         await page.close();
       }
     });

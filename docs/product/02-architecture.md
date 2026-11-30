@@ -380,7 +380,7 @@ AgentSphere 沙箱
 
 ## 安全边界
 
-- AgentSphere 公网入口使用 Basic Auth 或 control handoff cookie，加严格 Host/Origin 校验。独立测试可显式开启 `RAYTONEBOT_PASSWORD_LOGIN=1`，由同一入口的 `POST /__raytone/login` 校验同源密码表单并签发原有会话，按可信代理最右侧 `X-Forwarded-For` 执行分 IP 限流与全局限流并限制 10 秒请求体超时；`/__raytone/logout` 与返回 200 的 `/__agentcanvas/pi/auth/logout` 同步清除云端会话 Cookie；`scripts/agentsphere/deploy.py` 严格校验布尔 `passwordLogin` 并探测 `/__raytone/login`。静态资源和 API 继续统一鉴权；配置及限制见[运维手册](06-deployment-runbook.md#临时密码测试入口)。AgentMatrix 首期使用 PreviewProxy 入口适配，已知鉴权偏离见 [部署记录](../agentmatrix-deployment.md)；不能把它视为稳定生产鉴权已完成。
+- AgentSphere 公网入口使用 Basic Auth 或 control handoff cookie，加严格 Host/Origin 校验。独立测试可显式开启 `RAYTONEBOT_PASSWORD_LOGIN=1`，由同一入口的 `POST /__raytone/login` 校验同源密码表单并签发原有会话，按可信代理最右侧 `X-Forwarded-For` 执行分 IP 限流与全局限流并限制 10 秒请求体超时；仅在 `/__agentcanvas/pi/auth/logout` 返回 200 时同步清除 `__Host-rtb_session` 云端会话 Cookie；`scripts/agentsphere/deploy.py` 严格校验布尔 `passwordLogin` 并探测 `/__raytone/login`。静态资源和 API 继续统一鉴权；配置及限制见[运维手册](06-deployment-runbook.md#临时密码测试入口)。AgentMatrix 首期使用 PreviewProxy 入口适配，已知鉴权偏离见 [部署记录](../agentmatrix-deployment.md)；不能把它视为稳定生产鉴权已完成。
 - 审批是 UX 闸门，不是操作系统隔离。AgentSphere 的 microVM、UID 与网络规则承担隔离；本机和首期 AgentMatrix 部署不具备同等边界。
 - 浏览器 bundle 里不得出现任何 key；`E2B_API_KEY` / `ARIADRA_API_KEY` 只由受信任的部署脚本/服务持有。
 

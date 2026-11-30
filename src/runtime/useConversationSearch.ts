@@ -16,42 +16,49 @@ export function conversationSearchResults(local: readonly SearchSession[], remot
     .sort((a, b) => compareSearchPosition([a.createdAt ?? 0, a.id, a.textId ?? ""], [b.createdAt ?? 0, b.id, b.textId ?? ""]));
 }
 
-type Result = SearchPage & { query: string; status: "ready" | "partial" | "failed"; more?: "loading" | "failed" };
-export function useConversationSearch(query: string, open: boolean, sessions: readonly SearchSession[], search?: ConversationSearch) {
+type Result = SearchPage & { query: string; status: "ready" | "partial" | "failed"; more?: "loading" | "failed"; scope?: string | number | boolean };
+export function useConversationSearch(
+  query: string,
+  open: boolean,
+  sessions: readonly SearchSession[],
+  search?: ConversationSearch,
+  cacheScope?: string | number | boolean,
+) {
   const value = query.trim();
   const [result, setResult] = useState<Result>();
   const request = useRef<{ controller: AbortController; pending?: Promise<boolean> }>(undefined);
   useEffect(() => {
     setResult(undefined);
+    request.current = undefined;
     if (!open || !value || !search) return;
     const controller = new AbortController();
     request.current = { controller };
     const timer = setTimeout(() => {
       void search(value, controller.signal).then(page => {
-        if (!controller.signal.aborted) setResult({ ...page, query: value, status: page.unreadable.length ? "partial" : "ready" });
+        if (!controller.signal.aborted) setResult({ ...page, query: value, status: page.unreadable.length ? "partial" : "ready", scope: cacheScope });
       }).catch(() => {
-        if (!controller.signal.aborted) setResult({ query: value, conversations: [], unreadable: [], status: "failed" });
+        if (!controller.signal.aborted) setResult({ query: value, conversations: [], unreadable: [], status: "failed", scope: cacheScope });
       });
     }, 200);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [value, open, search]);
+  }, [value, open, search, cacheScope]);
   const pattern = conversationSearchPattern(value);
   const local = pattern ? sessions.filter(session => pattern.test(session.title.normalize("NFC").replace(/\s+/gu, " "))) : sessions;
-  const current = open && value && result?.query === value ? result : undefined;
+  const current = open && value && search && result?.query === value && result.scope === cacheScope ? result : undefined;
   const loadMore = (): Promise<boolean> => {
     const active = request.current, cursor = current?.nextCursor;
     if (!active || active.controller.signal.aborted || !cursor || !search) return Promise.resolve(false);
     if (active.pending) return active.pending;
-    setResult(previous => previous && { ...previous, more: "loading" });
+    setResult(previous => previous && previous.scope === cacheScope ? { ...previous, more: "loading" } : previous);
     active.pending = search(value, active.controller.signal, cursor).then(page => {
       if (active.controller.signal.aborted) return false;
       if (page.nextCursor === cursor) throw new Error("Search page did not advance");
-      setResult(previous => previous && { ...previous, nextCursor: page.nextCursor, more: undefined,
+      setResult(previous => previous && previous.scope === cacheScope ? { ...previous, nextCursor: page.nextCursor, more: undefined,
         conversations: [...previous.conversations, ...page.conversations],
-        status: previous.status === "partial" || page.unreadable.length ? "partial" : "ready" });
+        status: previous.status === "partial" || page.unreadable.length ? "partial" : "ready" } : previous);
       return true;
     }).catch(() => {
-      if (!active.controller.signal.aborted) setResult(previous => previous && { ...previous, more: "failed" });
+      if (!active.controller.signal.aborted) setResult(previous => previous && previous.scope === cacheScope ? { ...previous, more: "failed" } : previous);
       return false;
     }).finally(() => { active.pending = undefined; });
     return active.pending;

@@ -35,8 +35,10 @@ export function SessionSidebar({
   onSelectSession,
   onNewSession,
   history = false,
+  searchCacheScope,
 }: {
   history?: boolean;
+  searchCacheScope?: string | number | boolean;
   project: AgentFrontendProject;
   onCollapse?: () => void;
   /** The prompt currently shown as the "我" bubble; its session row is highlighted. */
@@ -79,7 +81,7 @@ export function SessionSidebar({
   const effectiveActive = sessions.some((session) => session.id === requestedActiveId) || activeSessionId !== undefined
     ? requestedActiveId
     : sessions[0]?.id;
-  const result = useConversationSearch(query, history || searchOpen, sessions, extras.searchConversations);
+  const result = useConversationSearch(query, history || searchOpen, sessions, extras.searchConversations, searchCacheScope ?? extras.searchCacheScope);
   const filteredSessions = history && extras.navigation ? scopedConversations(result.sessions, extras.navigation.scope, extras.navigation.activeBotId, extras.sessionBotIds) : result.sessions;
   // Real sessions carry a createdAt; group them by the actual day. Rows without one
   // (legacy prompt rows, demo filler) keep the positional fallback so a populated

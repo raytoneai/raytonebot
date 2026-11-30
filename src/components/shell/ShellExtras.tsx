@@ -87,6 +87,8 @@ export type ShellExtras = {
   /** Optional Bot grouping; standalone previews keep their existing date groups. */
   historyGroups?: ReturnType<typeof useSessionHistoryGroups>;
   searchConversations?: ConversationSearch;
+  /** Changing scope invalidates cached remote search results and aborts in-flight queries. */
+  searchCacheScope?: string | number | boolean;
   onSelectSearchResult?: (session: SearchSession) => void;
   /** Deletes a saved conversation after the row's inline confirmation; omitted, rows have no delete. */
   onDeleteSession?: (id: string) => Promise<void>;
