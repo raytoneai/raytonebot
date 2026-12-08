@@ -162,38 +162,7 @@ Claude 原生任务投影另保留 task id、owner 与 blockedBy；计划模块�
 
 Pi 的 `ask_user` 工具只等待用户，不访问文件、网络或子进程。Claude 问题先于 permission gate 分流，回答写回原生 `updatedInput.answers`；Codex 启用现有 `features.default_mode_request_user_input`，回答保留原生字符串数组，处理 `serverRequest/resolved` 撤销。控件状态由 shell 的小 hook 持有，开关 Output 不丢失；现有输入框修复回传，不新增组件。普通提问拒绝收集秘密；登录凭据走 Vault 设置或专用安全输入卡，模型 API key 走模型服务设置。`userInputDraft.ts` 使用当前标签页的 sessionStorage，按 conversationId/requestId 保存选项、自由文字和题目进度；恢复前按当前问题校验，不保存 pending/done 等提交状态，不自动发请求。表单 hook 保留内存输入并通过既有 hint 显示保存失败；观察到问题结束或收到确认时仅清理对应 requestId，迟到确认不能删除新题草稿。此数据不跨标签页／设备同步，不进入沙箱备份，关闭标签页后的保留不作保证，详见 `issue.md`。
 
-| 方法 | 路径 | 作用 |
-| --- | --- | --- |
-| GET | `/__agentcanvas/pi/health` | 无模型调用的进程健康、引擎槽数量（`activeRuns`）、并发上限、主机忙碌（`busy`）、运行时长与最近轮次活动距今时间（`lastRunAgoMs`，包含群回合接收/结束和委派收尾，keeper 的活动识别用它，见 ADR-041）；云端仍需 Basic Auth |
-| GET | `/__agentcanvas/pi/usage` | 最近轮次的主机网关用量、覆盖完整度与存储错误，不返回消息、密钥或估算费用 |
-| GET / POST | `/__agentcanvas/pi/skills` | 主机文本 Skills 清单 / 保存 `{input,revision}`；冲突 409 |
-| POST | `/__agentcanvas/pi/skills/remove` | 删除 `{id,revision}` 指定的文本 Skill |
-| POST | `/__agentcanvas/pi/files?scope=&name=` | 单文件原始字节上传，≤10 MiB；返回 `{scope,path,name,size}`，重名不覆盖 |
-| GET | `/__agentcanvas/pi/files?scope=&path=` | 当前角色或 shared 工作区的只读目录列表 |
-| GET / HEAD | `/__agentcanvas/pi/files/download?scope=&path=` | 下载普通文件，支持单段 Range 与元数据读取，强制附件响应；拒绝隐藏路径、链接与越界路径 |
-| GET | `/__agentcanvas/pi/state?conversationId=` | 模型、工具、会话信息 |
-| POST | `/__agentcanvas/pi/config` | provider/model/thinking/会话 key；目标会话运行中返回 409 |
-| POST | `/__agentcanvas/pi/prompt` | 发起一轮，返回 NDJSON 事件流；可选 `requestId` 对应该轮 `runId`，用于断线后核对提交；**连接断开不中止**，只有 `/abort` 停止 |
-| POST | `/__agentcanvas/pi/group/prompt` | 群聊轮次，成员经现有 `runPrompt` 执行；群请求以已落盘事件去重，使用同一 `/live`、`/abort`、`/approval`、`/input` 接口恢复和交互 |
-| POST | `/__agentcanvas/pi/group/members` | 在原会话更新成员；`conversationId`、`members`、`availableBots`、`hostId`，运行/重置中返回 409；非法成员或移除主持返回 400；合法名单可创建新会话，不调用模型 |
-| GET | `/__agentcanvas/pi/conversations/:id/live?after=N` | 重新接上运行中的一轮：先补发第 N 个之后的已存事件，再推实时事件，轮次结束时关闭；未在运行返回 409 |
-| POST | `/__agentcanvas/pi/abort` | 新界面传 `{conversationId,runId}`，仅停止匹配轮次；过时/已结束返回 409，非法身份返回 400；旧调用省略 runId 沿用按会话停止，空对象仍为管理用停止全部 |
-| POST | `/__agentcanvas/pi/approval` | `yes` / `always` / `no`；界面携带 `conversationId`、`runId` 和原生 `toolCallId`，只匹配对应轮次；200 回执或 409 已结束后收起，同一请求同步消费一次决定 |
-| GET | `/__agentcanvas/pi/approval?conversationId=…&runId=…&toolCallId=…` | 只读核对此请求是否仍待审批，返回 `{pending:boolean}`，禁止缓存；缺少身份返回 400，沿用同源校验，群聊映射回对应成员子轮 |
-| POST | `/__agentcanvas/pi/input` | `{conversationId,requestId,answers}`；answers 为问题 id 到字符串数组的映射，null 明确跳过；400 校验失败，409 已失效或回答冲突 |
-| POST | `/__agentcanvas/pi/session/new` | 新会话；目标单聊/群聊有运行或群委派时返回 409 |
-| GET | `/__agentcanvas/pi/conversations?query=` | 对话列表（侧栏恢复）；可选 query 搜索标题和用户／助手正文，≤200 字符，返回逐消息 `matches`（片段、textId、角色、时间），保留首个 snippet/textId 兼容旧客户端，不返回全文；可选 limit=1..100/cursor 按消息分页并返回 nextCursor；`running` 和临时 `activeRunId` 标出正在运行的轮次；`unreadable` 单独列出无法读取的记录 id |
-| GET / DELETE | `/__agentcanvas/pi/conversations/:id` | 读取历史事件 / 删除对话；运行、配置或重置期间删除返回 409，成功删除同步清理该会话内存缓存；读取错误不是 404，临时 `activeRunId` 用于恢复当前运行，`incomplete` 表示当前没有运行但已保存的最后一轮缺少终态 |
-| POST | `/__agentcanvas/pi/conversations/:id/branch` | `{beforeRunId}`；201 返回独立 `conversationId` 与原始 `draft`，只保留所选轮次之前的记录，不执行草稿；来源运行中或无可靠边界返回 409 |
-| POST | `/__agentcanvas/pi/provider/test` | 模型服务连通性测试 |
-| GET | `/__agentcanvas/pi/channels` | IM 频道（飞书/钉钉/企业微信/Telegram）设置与连接状态；已保存的密钥只回报是否已设置 |
-| POST | `/__agentcanvas/pi/channels/:platform` | 保存一个频道：`enabled`、`fields`（密钥留空保持不变）、`access`、`allowUsers`、`agentPreset`、`model`（默认模型服务定义，不含 key）；凭据或开关变化时重连 |
-| GET | `/__agentcanvas/pi/routines` | 例行任务列表（ADR-033）：计划、开关、定义 revision、nextRunAt、最近 20 次 history（runId/textId/状态/时间）；模型只回报 provider/model |
-| POST | `/__agentcanvas/pi/routines/:id` | `{enabled}`；或 `{title,instructions,schedule,timezone,revision}` 编辑定义，旧版本或运行中拒绝；开启时清零连续失败 |
-| DELETE | `/__agentcanvas/pi/routines/:id` | 删除任务定义，保留其对话 |
-| POST | `/__agentcanvas/pi/routines/:id/run` | 外部调度入口 `{occurrenceId}`：202 表示已接受、后台执行；重复 occurrence、已关闭、正在运行或并发已满 409，不排队；设置页「立即运行」用 `manual-…` |
-| GET | `/__agentcanvas/pi/artifacts?query=&conversationId=&limit=&cursor=` | 注册产物元数据搜索（默认 50、最多 100 条/页）；返回来源对话、精确回放身份、事件时间、文件可用性与分页/扫描不完整标记，不返回正文。扫描上限 1000 对话、20 万事件、2000 产物；隐藏子会话、私有路径和链接被排除 |
-| POST | `/__agentcanvas/pi/approvals/clear` | 清除某 Agent（`agentPreset`）或全部的「始终允许」 |
+请求字段和返回类型以 [piClient.ts](../../src/pi/piClient.ts) 为准；路由、鉴权和状态码见 [piHttpHost.ts](../../src/pi/piHttpHost.ts) 及同目录集成测试。这里不另维护接口副本。
 
 `/prompt` 可带 `attachments: [{scope,path}]`（最多 10 项）。服务端验证文件属于当前角色或共享工作区，再把绝对路径加入模型上下文；界面与保存的用户消息保留原文。上传失败保留草稿与附件，准备阶段可取消。浏览器 Output 面板复用为文件列表、目录导航及下载入口。
 
@@ -341,42 +310,7 @@ AgentSphere 沙箱
 
 ## 目录所有权
 
-群聊的路由规则、模型路由请求与计划类型在 `src/pi/groupChatRouting.ts`，提示词构造在 `groupChatPrompts.ts`；`groupChat.ts` 保留公共导出、事件归属与运行状态机。规则/提示词模块不反向依赖控制器。
-
-`src/runtime/useOutputPanel.ts` 持有输出标签、选中项、来源、全屏开关与右栏折叠状态；shell 继续负责文件 URL、实时产物投影、自动预览和会话运行。打开操作使用当次面板可用性；导航重置仅清空标签/选中项/产物弹层，沿用原有来源和其他表面状态。
-
-`src/runtime/useAutoHiddenRails.ts` 观测 shell 容器宽度，封装 660/860 的左右栏隐藏阈值与 ResizeObserver 生命周期；shell 保留布局是否含侧栏、欢迎页、手动折叠、抽屉和输出面板可用性的组合判断。断点基于容器宽度，等于阈值时仍可显示对应栏。
-
-`src/runtime/groupConversationView.ts` 提供群摘要投影、成员过滤/回退、群聊标题、预览、头像及等待成员首个输出的显示投影。只读传入数据，不更新 React 状态或调用接口；名字/角色解析函数及头像配置由 shell 传入。标题沿用当前配置名 → 会话保存名 → 成员 ID 的优先级；预览沿用现有 Bot 解析的名字或默认角色名匹配，不把这两套规则合并。会话恢复、成员更新与流式事件处理仍在 shell。
-
-`src/runtime/botProfiles.ts` 的纯函数合并当前配置与历史成员名单，并解析成员的角色和外观回退。当前配置按 ID 优先；历史按会话顺序、先 availableBots 后 groupParticipants，保留首次出现的同 ID。缺少配置时继承同 preset 的首个配置或首个 Bot，再覆盖历史成员字段。shell 保留当前 Bot 选择优先级、会话绑定和原有 memo 依赖。
-
-`src/runtime/toolPresentation.ts` 集中工具标题、文件引用与摘要的纯派生。文件读取取结果正文，写入取参数正文，编辑差异不视为完整文件；图片行只来自结果列出的图片。`ToolCallCard` 保留 JSX、展开状态、点击行为和原 `outputPanelItemsFromTool` 导出，文件打开及输出标签仍由原 owner 管理。
-
-`src/runtime/conversationEntries.ts` 将已有 timeline 与可选预览提示词投影为聊天条目；按助手消息索引匹配 history，原 item 引用和顺序保留。`ChatFrame` 保留提示词预过滤、分组/头像 lane、滚动和 JSX。
-
-`src/pi/piHost.ts` 是兼容导出入口。`piRuntimeController.ts` 管理会话、运行、审批与各引擎；`piHttpHost.ts` 组合主机服务并处理 HTTP，直接依赖控制器；`piSdkBridge.ts` 管理 Pi SDK 会话、模型注册、工具包装与模型租约。共同的记录/错误/会话 ID 校验在 `piHostUtils.ts`。原公共导出保持可用，SDK 与可选工具继续动态加载，不改变原生会话绑定、审批或隔离边界。
-
-`src/pi/piHttpInput.ts` 负责 HTTP 渠道配置、浏览器输入、权限/审批值和字符串字段的纯解析；路由鉴权、JSON 读取、响应及流生命周期仍在 `piHttpHost.ts`。渠道字段只在此过滤值类型与长度，字段名称的处理仍由渠道服务负责。
-
-`src/components/settings/SettingsDialog.tsx` 仅负责导航、弹窗、Provider 编辑/关闭拦截和跨分区的例行任务草稿；各分区与其行编辑器放在同目录的 `*Section.tsx`，仍由该 owner 唯一挂载。`SettingsShared.tsx` 只保留跨分区复用的字段、复制和状态展示小组件。Provider 草稿在分区切换时保留，Vault 输入随其分区卸载清空。
-
-| 路径 | 所有权 | 规则 |
-| --- | --- | --- |
-| `src/pi/**` | 自有，主要开发区 | 服务端能力都在这里加 |
-| `src/harness/adapters/piAdapter.ts` | 自有 | 事件映射问题在此修 |
-| `src/agent-shell.tsx` | 自有 | 前端状态、会话恢复 |
-| `src/runtime/composerDraftStore.ts`、`useComposerDrafts.ts` | 自有 | 浏览器草稿读写、事务版本检查、提交快照确认；UI 复用现有 Composer 与侧栏 |
-| `src/runtime/filePreview.ts`、`mediaType.ts`、`outputframe/useFilePreview.ts` | 自有 | 文件引用、MIME 与文本/图片/PDF 的有界读取；音视频使用鉴权流，临时 URL 不写回对话 |
-| `src/pi/workspaceDownload.ts` | 自有 | 已校验文件描述符的 GET/HEAD、单段 Range 与流关闭；路径边界仍由 workspaceFiles 管理 |
-| `src/exported-project.ts` | 自有 | 品牌、布局、面板、默认模型 |
-| `src/components/**`、`src/slots/**` | 自有，按所有者扩展 | 修缺陷，或按 AGENTS.md 白名单扩展所属组件（ADR-025）；不新增并行组件、不改 slot 布局；`slotRegistry` 必须完整 |
-| `vendor/**` | 冻结的第三方构建产物（MIT） | 不改；需要改时按 [04](04-dependency-exit.md) 先迁入 |
-| `src/fixtures/**`、`demo-events.ts` | 测试数据 | 只供 `?devtools=1` 和测试 |
-| `src/agentmatrix/**` | 自有的协议、图标与开发场景适配 | 保留实际消费者；旧客户端/投影器已清理，见 [04](04-dependency-exit.md) |
-| `src/export/scaffoldManifest.ts`、`src/preview-runner/PreviewRunner.ts` | 类型兼容入口 | 满足穷举 registry 的类型引用，不包含旧导出/预览运行逻辑 |
-| `scripts/**` | 自有 | 检查与部署脚本 |
-| `.github/workflows/ci.yml` | 自有 | GitHub Actions CI：构建、`cloud-preview --check`、`vps-worker`、VPS/AgentSphere Python 套件，以及按 `package.json` 拆分的并行单测与串行 Chromium 浏览器测试 |
+模块职责见实际导出与调用关系。预览数据边界、固定 transport 和 vendor 字节由 [repo-contracts.mjs](../../scripts/repo-contracts.mjs) 在 CI 检查；slot 完整性由 [slotRegistry.tsx](../../src/slots/slotRegistry.tsx) 的 `Record<SlotComponent, SlotRenderer>` 保证。是否扩展现有产品表面仍需结合当前任务判断。
 
 ## 安全边界
 

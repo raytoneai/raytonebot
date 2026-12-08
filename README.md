@@ -66,7 +66,7 @@ npm run preview
 
 ## 开发与验证
 
-改代码前先读 [AGENTS.md](AGENTS.md)，再按 [产品文档索引](docs/product/README.md) 找到相关规范。
+开发约束由 `npm run check:contracts`、类型检查和测试执行；[AGENTS.md](AGENTS.md) 只保留判断事项。[产品文档索引](docs/product/README.md) 是按需参考，不是会话预读清单。
 
 | 命令 | 用途 |
 | --- | --- |

@@ -19,6 +19,7 @@
     "am:stop": "node scripts/agentmatrix/deploy.mjs stop",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.control.json --noEmit",
     "check:local": "node scripts/check-local.mjs",
+    "check:contracts": "node scripts/repo-contracts.mjs && node --test scripts/repo-contracts.test.mjs",
     "test": "node --test control/*.test.ts src/pi/*.test.ts src/pi/browser/*.test.ts src/pi/imChannels/*.test.ts src/harness/adapters/*.test.ts src/runtime/*.test.ts scripts/agentmatrix/*.test.ts"
   },
   "dependencies": {

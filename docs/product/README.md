@@ -10,7 +10,6 @@ RaytoneBot 是一个支持本机与云端部署的单用户 AI 工作助手。�
 | [02 架构](02-architecture.md) | 运行链路、模块所有权、接口与数据位置 | 改服务端、接口、存储前 |
 | [03 路线图与进度](03-roadmap.md) | 近期进展、未完成任务与历史日志 | 继续非平凡工作前 |
 | [04 依赖说明](04-dependency-exit.md) | AgentCanvas 来源、vendor 与参考项目边界 | 动依赖或导出残留前 |
-| [05 AI 开发工作流](05-ai-workflow.md) | 开发约束、任务模板与完成标准 | 开始开发和提交前 |
 | [06 AgentSphere 运维](06-deployment-runbook.md) | 部署、续期、备份与恢复 | 操作 AgentSphere 环境时 |
 | [07 决策记录](07-decisions.md) | 已采纳的技术取舍与条件 | 改技术路线前 |
 | [08 验收清单与记录](08-acceptance.md) | 检查命令、验证方法、证据与限制 | 验证和判断完成范围时 |

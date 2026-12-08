@@ -1,5 +1,7 @@
 # 任务 Skills
 
+2026-12-04 仓库文本已静态精简；以下安装和模型对照记录对应原版。当前文本未做模型质量消融，未同步到已安装的 Bot；原版与清单保存在本地审计目录 `output/instruction-ablation-2026-12-04/`。
+
 这些文件是现有 RaytoneBot Settings 可保存的 `name`、`description`、`instructions` 文本，不是 Codex `SKILL.md`，也不会因放进仓库而自动安装。报告与项目交接使用现有 Bot 分配、联网/文件工具和 `publish_artifact`；记忆审计复用现有记忆工具，不新增自动导入器、权限或模型设置。
 
 | Skill | 用途 | 安装状态 |

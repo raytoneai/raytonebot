@@ -38,6 +38,9 @@ jobs:
       - name: Typecheck and build
         run: npm run build
 
+      - name: Check repository contracts
+        run: npm run check:contracts
+
       - name: Check cloud preview gate
         run: node scripts/cloud-preview.mjs --check
 

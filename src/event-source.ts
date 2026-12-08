@@ -2,18 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { AgentUXEvent } from "@agent-ux/protocol";
 
 import { project } from "./exported-project";
+import { fixturesRequested } from "./runtime/fixtureMode";
 
-/**
- * The fixture-only event entry point for the preview surface.
- *
- * Fixtures are preview / development / test data — they are NOT product data, and no UI
- * component may reach for them. The fixture chunk is loaded only for an explicit development
- * `?devtools=1|true` request or a non-empty `?stream=` request. An ordinary welcome page does
- * not request it, and `runtime.transport: "sse"` does not fall back to fixtures.
- *
- * Real turns are driven by Pi in `src/pi/piClient.ts`; this module only supplies explicit
- * preview events to the existing view model and `slotRegistry` components.
- */
 export const isFixtureMode = project.runtime.transport !== "sse";
 
 type LoadedStream = { id: string; label: string; enabledSlots?: readonly string[]; load: () => AgentUXEvent[] };
@@ -21,14 +11,6 @@ type LoadedStream = { id: string; label: string; enabledSlots?: readonly string[
 function queryValue(name: string): string {
   if (typeof window === "undefined") return "";
   return new URLSearchParams(window.location.search).get(name)?.trim() ?? "";
-}
-
-function shouldLoadFixtures(): boolean {
-  if (!isFixtureMode) return false;
-  if (queryValue("stream")) return true;
-  if (!import.meta.env.DEV) return false;
-  const devtools = queryValue("devtools");
-  return devtools === "1" || devtools === "true";
 }
 
 /**
@@ -66,7 +48,7 @@ export function useEventSource(): EventSourceState {
 
   // Preview / development only. Dynamic so the ordinary welcome/live path never loads the fixture chunk.
   useEffect(() => {
-    if (!shouldLoadFixtures()) return;
+    if (!isFixtureMode || !fixturesRequested(window.location.search, import.meta.env.DEV)) return;
     let cancelled = false;
     void import("./demo-events").then((module) => {
       if (cancelled) return;
