@@ -31,6 +31,7 @@ import {
   type CliModelSource,
 } from "../../pi/harnessCatalog";
 import { HarnessMark } from "./HarnessMark";
+import { isTouchContextMenu } from "../common/contextMenu";
 import { Button } from "../ui/button";
 import "./shell.css";
 import "./workspaceNavigation.css";
@@ -222,7 +223,7 @@ export function AgentSwitcher({
         const active = !groupActive && bot.id === (activeBotId ?? activeId);
         const rowStatus: AgentStatus = !available ? "unavailable" : statuses[bot.id] ?? "idle";
         const statusLabel = bot.id === "system:observer" && !available ? observerText(locale, "unavailable") : rowStatus === "running" ? t.running : rowStatus === "needs-you" ? t.needsYou : rowStatus === "unavailable" ? t.unavailable : undefined;
-        const editHint = onEditBot && bot.id !== "system:observer" ? featureText(locale, "Click to chat, right-click to edit Bot") : undefined;
+        const editHint = onEditBot && bot.id !== "system:observer" ? featureText(locale, "Select to chat. Use the pencil to edit Bot.") : undefined;
         return (
           <div className="shell-agent-row" key={bot.id}>
           <button
@@ -246,7 +247,7 @@ export function AgentSwitcher({
               setUnavailableNotice(undefined);
               if (onSelectBot && bot.appearance) onSelectBot(bot as BotProfile); else onSelect(preset.id);
             }}
-            onContextMenu={event => { if (onEditBot && bot.appearance && bot.id !== "system:observer") { event.preventDefault(); event.currentTarget.focus(); onEditBot(bot as BotProfile); } }}
+            onContextMenu={event => { if (onEditBot && bot.appearance && bot.id !== "system:observer") { event.preventDefault(); if (isTouchContextMenu(event.nativeEvent)) return; event.currentTarget.focus(); onEditBot(bot as BotProfile); } }}
             onKeyDown={event => { if (onEditBot && bot.appearance && bot.id !== "system:observer" && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) { event.preventDefault(); onEditBot(bot as BotProfile); } }}
           >
             <span className="shell-agent-face" data-status={rowStatus}>
@@ -341,7 +342,7 @@ export function HeaderAgent({
   const triggerButton = (
     <button ref={trigger} type="button" className={profile ? "shell-profile-agent" : "shell-header-agent shell-header-compact"} aria-label={`${name}, ${HARNESS_LABELS[preset.harness]}`}
       onClick={onOpenHistory}
-      onContextMenu={event => { if (bot && onEditBot) { event.preventDefault(); event.currentTarget.focus(); onEditBot(bot); } }}>
+      onContextMenu={event => { if (bot && onEditBot) { event.preventDefault(); if (isTouchContextMenu(event.nativeEvent)) return; event.currentTarget.focus(); onEditBot(bot); } }}>
       <AgentAvatar size={profile ? 80 : 28} kind={avatars[preset.id]} presetId={bot?.presetId ?? preset.id} appearance={bot?.appearance} live={false} />
       {profile ? <span className="shell-profile-model"><HarnessMark harness={preset.harness} size={14} />{HARNESS_LABELS[preset.harness]} · {model}</span> : <strong className="shell-header-name">{name}</strong>}
       <span className="shell-header-engine" hidden={profile} title={HARNESS_LABELS[preset.harness]}>

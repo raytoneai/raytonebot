@@ -136,9 +136,9 @@ export const featureCopy = {
     "zh": "原请求或附件暂时不可用，请重新打开会话后重试。",
     "ja": "元のリクエストまたは添付ファイルを利用できません。会話を開き直して再試行してください。"
   },
-  "Click to chat, right-click to edit Bot": {
-    "zh": "点击聊天，右键编辑 Bot",
-    "ja": "クリックでチャット、右クリックで Bot を編集"
+  "Select to chat. Use the pencil to edit Bot.": {
+    "zh": "点击聊天，使用铅笔按钮编辑 Bot。",
+    "ja": "選択してチャット。鉛筆ボタンで Bot を編集。"
   },
   "Edit": {
     "zh": "编辑",

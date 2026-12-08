@@ -2,6 +2,7 @@ import { featureText } from "../../i18n/copy/features.ts";
 import { ChevronDown, MessagesSquare, PanelLeft, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { AgentAvatar } from "../../avatars/AgentPersona";
 import { GroupFace } from "../../avatars/GroupFace";
+import { isTouchContextMenu } from "../common/contextMenu";
 import { useShellExtras } from "../shell/ShellExtras";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -301,10 +302,15 @@ export function SessionSidebar({
   if (extras.navigation) {
     const currentGroup = extras.groupFaces?.[activeSessionId ?? ""] ?? Object.values(extras.groupFaces ?? {})[0] ?? ["woman", "man", "boy"];
     return <aside ref={sidebarRef} className="session-sidebar session-bot-rail" aria-label={c.ariaLabel}>
+      <header className="session-rail-header">
       <button type="button" className="session-rail-brand" onClick={extras.onCreateBot} aria-label={featureText(locale, "Create Bot")} title={featureText(locale, "Create Bot")}>
         <svg viewBox="2 11 52 52" role="img" aria-label="RaytoneBot"><use href="/brand/raytone-bot.svg?v=unified-gold-v8#raytone-logo" /></svg>
         <span className="session-rail-brand-name">RaytoneBot</span>
       </button>
+      {onCollapse ? <button type="button" className="rail-icon-btn session-rail-collapse" aria-label={c.collapse} onClick={onCollapse}>
+        <SidebarToggleIcon size={17} />
+      </button> : null}
+      </header>
       <div className="session-rail-bots">{extras.agentSwitcher}
         {extras.onCreateBot ? (
           <button type="button" className="session-rail-create" onClick={extras.onCreateBot} aria-label={featureText(locale, "Create Bot")} title={featureText(locale, "Create Bot")}>
@@ -430,7 +436,7 @@ export function SessionSidebar({
                 onToggle: () => extras.historyGroups!.toggle(group.id),
                 icon: group.id === "group" ? <GroupFace size={20} kinds={["woman", "man", "boy"]} />
                   : group.id === "other" ? <MessagesSquare size={18} />
-                  : <span onContextMenu={event => { if (bot && bot.id !== "system:observer" && extras.onEditBot) { event.preventDefault(); event.stopPropagation(); extras.onEditBot(bot); } }}><AgentAvatar size={20}
+                  : <span onContextMenu={event => { if (bot && bot.id !== "system:observer" && extras.onEditBot) { event.preventDefault(); event.stopPropagation(); if (isTouchContextMenu(event.nativeEvent)) return; extras.onEditBot(bot); } }}><AgentAvatar size={20}
                     appearance={bot?.appearance} presetId={bot?.presetId} kind={bot ? BOT_KINDS[bot.presetId] : extras.sessionAvatars?.[group.items[0].id] ?? "woman"} /></span> }} />
           ); }) : grouping ? (
             <>
@@ -688,7 +694,7 @@ function SessionGroup({
               {disclosure ? null : groupFaces?.[id] ? (
                 <span className="session-item-avatar" data-group="true" aria-hidden="true"><GroupFace size={navigation ? 28 : 20} kinds={groupFaces?.[id] ?? ["woman", "man", "boy"]} /></span>
               ) : avatars?.[id] && !navigation ? (
-                <span className="session-item-avatar" aria-hidden="true" onContextMenu={event => { if (bot && onEditBot) { event.preventDefault(); event.stopPropagation(); onEditBot(bot); } }}><AgentAvatar size={18} kind={avatars[id]} presetId={bot?.presetId} appearance={bot?.appearance} /></span>
+                <span className="session-item-avatar" aria-hidden="true" onContextMenu={event => { if (bot && onEditBot) { event.preventDefault(); event.stopPropagation(); if (isTouchContextMenu(event.nativeEvent)) return; onEditBot(bot); } }}><AgentAvatar size={18} kind={avatars[id]} presetId={bot?.presetId} appearance={bot?.appearance} /></span>
               ) : null}
               <span className="session-item-label">{preview || title}{role ? <span className="session-search-author"> {role === "user" ? c.searchUser : c.searchAgent}</span> : null}{snippet ? <span className="session-search-snippet">{
                 match ? <>{snippet.slice(0, match.index)}<mark>{match[0]}</mark>{snippet.slice(match.index + match[0].length)}</> : snippet

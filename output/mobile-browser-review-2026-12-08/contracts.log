@@ -1,0 +1,16 @@
+
+> raytonebot@0.1.0 check:contracts
+> node scripts/repo-contracts.mjs && node --test scripts/repo-contracts.test.mjs
+
+Repository contracts passed (fixture boundaries, preview transport, vendor integrity).
+✔ fixture boundaries reject imports, re-exports, dynamic imports and require, including intermediate barrels (3.88675ms)
+✔ preview entry, tests and unrelated strings remain valid (0.687792ms)
+✔ contracts detect vendor edits, additions, deletions and transport regressions (3.120083ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 185.001625

@@ -34,7 +34,7 @@
   .bot-creator-controls { width: 100%; }
 }
 
-.bot-editor-dialog { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); width: min(760px, calc(100vw - 24px)); height: min(760px, calc(100dvh - 24px)); }
+.bot-editor-dialog { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); width: min(760px, calc(100vw - 24px)); height: min(760px, calc(var(--app-viewport-height, 100dvh) - 24px)); }
 .bot-editor-dialog .settings-body-header { padding: 20px 24px 12px; }
 .bot-editor-dialog .settings-body-header h2 { margin: 0; font-size: var(--text-xl); }
 .bot-editor-form { display: flex; flex-direction: column; min-height: 0; }
@@ -45,6 +45,9 @@
 .bot-editor-footer { border-top: var(--border-width) solid var(--border-subtle); padding: 14px 24px; }
 .bot-editor-footer .bot-actions { justify-content: flex-end; padding: 0; }
 .bot-editor-footer p { margin: 0 0 8px; color: var(--danger); font-size: var(--text-sm); }
+@media (pointer: coarse) {
+  .bot-editor-footer .ui-button { min-width: 44px; min-height: 44px; }
+}
 .bot-options button[aria-pressed="true"] { border-color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--text-primary); }
 .bot-options button:focus-visible, .bot-colours input:focus-visible, .bot-editor-field select:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 .bot-character-options > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }

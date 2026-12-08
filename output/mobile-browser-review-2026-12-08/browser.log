@@ -1,0 +1,16 @@
+✔ HeaderAgent history trigger keeps native button semantics while profile keeps its menu (2454.143834ms)
+▶ mobile navigation keeps selection, editing and keyboard-visible controls separate
+  ✔ drawer fills 240px and avatar taps never hit the 44px pencil (2229.02125ms)
+  ✔ drawer has an accessible close button at narrow and landscape sizes with normal motion (1040.865958ms)
+  ✔ touch context menus do not edit; the editor fits the visual viewport (1427.057333ms)
+  ✔ touch history actions and rename input stay usable (1229.583083ms)
+  ✔ desktop rail stays 72px, including just above the mobile breakpoint (1234.415ms)
+✔ mobile navigation keeps selection, editing and keyboard-visible controls separate (7316.06325ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7612.403167

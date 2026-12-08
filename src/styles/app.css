@@ -7511,6 +7511,7 @@ button.inline-approval-choice:not(:disabled):hover { background: var(--surface-h
   width: min(300px, 86%);
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
   background: var(--surface-panel);
   box-shadow: 0 0 32px rgba(13, 18, 28, 0.18);
   transform: translateX(-100%);
@@ -7589,7 +7590,16 @@ button.inline-approval-choice:not(:disabled):hover { background: var(--surface-h
     min-height: 44px;
     flex: none;
   }
-  .exported-shell .preview-frame .rail-icon-btn { --rail-icon-button-size: 44px; }
+  .exported-shell .preview-frame .rail-icon-btn,
+  .preview-frame[data-compact="true"] .preview-rail-float[data-side="left"] { --rail-icon-button-size: 44px; }
+  .exported-shell .session-item-shell { display: flex; align-items: center; min-height: 44px; }
+  .exported-shell .session-item-shell .session-item:has(~ .session-item-delete) { flex: 1; min-width: 0; width: 0; padding-right: 6px; }
+  .exported-shell .session-item-delete { position: static; flex: 0 0 44px; width: 44px; height: 44px; opacity: 1; pointer-events: auto; transform: none; }
+  .exported-shell .session-item-delete:disabled { opacity: 0.4; }
+  .exported-shell .session-history-toolbar :is(.ui-select, .session-history-search),
+  .exported-shell .session-item-confirm button { min-height: 44px; }
+  .exported-shell .session-history-panel .session-item-confirm { padding-block: 0; }
+  .exported-shell .session-rename-input { height: 44px; font-size: 16px; }
   .exported-shell .session-search-trigger { width: 44px; height: 44px; }
   .exported-shell .preview-frame .composer-frame :is(.composer-upload, .ui-icon-button, .permission-mode-trigger, .budget-mode-trigger, .provider-model-picker, .ui-select, .send-button) {
     min-width: 44px;

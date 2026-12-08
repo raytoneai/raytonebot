@@ -1,0 +1,6 @@
+{"observerStatus": 403, "code": "observer_suspected_secret", "l2Available": null}
+{"manifestFilesVerified": 1061, "assetsVerified": 11, "privateFilesUnchanged": 4, "botProviderConfigUnchanged": true, "authCsrfOriginChecks": "passed"}
+{"phase": "after", "origin": "https://raytonebot.flamington2k.workers.dev", "activeRuns": 0, "manifestHash": "319e011f5b6fd8450f9a982f126658bfdcaef773720eb417f2af51715e272e61", "revision": "5640cccacc55d20b632c5d7403fc88687394b225", "dirty": true, "harnesses": [{"id": "pi", "available": true, "version": null, "issue": null}, {"id": "claude-code", "available": true, "version": "2.1.267 (Claude Code)", "issue": null}, {"id": "codex", "available": true, "version": "codex-cli 0.154.0", "issue": null}, {"id": "dsh", "available": true, "version": "0.2.1-rc.2", "issue": null}], "providerFields": ["defaultProviderId", "settingsLauncher", "connections"], "stateSelection": {"provider": "unknown", "model": "unknown", "agentPreset": null}}
+active
+active
+active
