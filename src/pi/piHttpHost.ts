@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { invalidateCliHarnessStatus } from "./cliHarness.ts";
 import { createObserverService, type ObserverService } from "./observer/service.ts";
 import { createObserverStore } from "./observer/store.ts";
 import { ObserverError } from "./observer/types.ts";
@@ -102,7 +103,10 @@ export function createPiHttpHost(options: {
   const browser = options.browser === false ? undefined : options.browser ?? createBrowserService({ dataDir, log: runtimeLogger(dataDir) });
   const controller = createPiRuntimeController({ ...options, hostMaintenance: () => installations?.busy() ?? false, observerStore, observerHooks: { foregroundStarted: () => observer?.foregroundStarted(), foregroundIdle: () => observer?.foregroundIdle(), completed: (id, version) => observer?.completed(id, version), beforeReuse: async () => observer?.refreshForReuse() }, layout, store, bots, providers, vault, vaultDir, artifactVersions, channelSetup: (run) => channelSetup!.run(run),
     createRoutine: (input) => routines!.create(input), mcpTools: (botId) => mcp.toolkit(botId ? bots.require(botId).mcpServerIds : undefined, serverId => !botId || bots.require(botId).mcpServerIds?.includes(serverId) !== false), memory, skills, browser });
-  installations = createEngineInstallations({ dataDir, backend: options.installationBackend, isBusy: () => controller.health().busy || Boolean(observer?.store.state().runs.some(run => run.status === "running")), check: () => controller.state(undefined, { refreshHarnesses: true }) });
+  installations = createEngineInstallations({ dataDir, backend: options.installationBackend, isBusy: () => controller.health().busy || Boolean(observer?.store.state().runs.some(run => run.status === "running")), check: () => {
+    invalidateCliHarnessStatus();
+    return controller.state(undefined, { refreshHarnesses: true });
+  } });
   routines = createRoutineService({ dataDir, bots, runtime: controller, permissionMode: controller.defaultPermissionMode, log: runtimeLogger(dataDir) });
   const stopClock = options.routineClock === false ? undefined : routines.startClock();
   // Starts the enabled channels; the vite plugin creates this host when its server starts.
