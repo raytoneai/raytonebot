@@ -73,7 +73,7 @@ export type CodexRunOptions = CliRunBase & {
   onPermission(request: CodexPermissionRequest): Promise<true | string>;
 };
 
-let statusCache: { generation: number; at: number; pending: boolean; value: Promise<AgentHarnessStatus[]> } | undefined;
+let statusCache: { generation: number; commandKey: string; at: number; pending: boolean; value: Promise<AgentHarnessStatus[]> } | undefined;
 let statusGeneration = 0;
 
 /** Engine-specific requirements supplement the shared bounded CLI probe. */
@@ -88,10 +88,16 @@ const harnessRequirements: Partial<Record<AgentHarnessId, () => Pick<AgentHarnes
 
 /** Whether each CLI can launch here. Cached briefly: settings polls it on every open. */
 export function detectCliHarnesses({ refresh = false }: { refresh?: boolean } = {}): Promise<AgentHarnessStatus[]> {
-  if (!refresh && statusCache && (statusCache.pending || Date.now() - statusCache.at < 60_000)) return statusCache.value;
-  const probe = (id: Exclude<AgentHarnessId, "pi">) => new Promise<AgentHarnessStatus>((resolve) => {
+  const commands = AGENT_HARNESSES
+    .filter((item): item is typeof item & { id: Exclude<AgentHarnessId, "pi"> } => item.kind === "cli")
+    .map(({ id }) => ({ id, command: cliCommand(id) }));
+  const commandKey = JSON.stringify([process.env.PATH, commands]);
+  if (statusCache?.commandKey === commandKey && (statusCache.pending || (!refresh && Date.now() - statusCache.at < 60_000))) {
+    return statusCache.value;
+  }
+  const probe = ({ id, command }: typeof commands[number]) => new Promise<AgentHarnessStatus>((resolve) => {
     const finish = (result: Omit<AgentHarnessStatus, "id" | "checkedAt">) => resolve({ id, ...result, checkedAt: Date.now() });
-    execFile(cliCommand(id), CLI_HARNESS_COMMANDS[id].versionArgs, { timeout: 8_000, maxBuffer: 16 * 1024, env: scrubSecretEnv(process.env) }, (error, stdout) => {
+    execFile(command, CLI_HARNESS_COMMANDS[id].versionArgs, { timeout: 8_000, maxBuffer: 16 * 1024, env: scrubSecretEnv(process.env) }, (error, stdout) => {
       if (error) {
         const issue: HarnessReadinessIssue = error.code === "ENOENT" ? "not_installed" : error.code === "EACCES" ? "not_executable" : "check_failed";
         finish({ available: false, issue, error: error.message }); return;
@@ -106,13 +112,18 @@ export function detectCliHarnesses({ refresh = false }: { refresh?: boolean } = 
     });
   });
   const generation = ++statusGeneration;
-  const entry = { generation, at: Date.now(), pending: true, value: Promise.all(AGENT_HARNESSES.filter((item): item is typeof item & { id: Exclude<AgentHarnessId, "pi"> } => item.kind === "cli").map(item => probe(item.id))) };
+  const entry = { generation, commandKey, at: Date.now(), pending: true, value: Promise.all(commands.map(probe)) };
   statusCache = entry;
   void entry.value.finally(() => {
     entry.pending = false;
     if (statusCache?.generation === generation) entry.at = Date.now();
   });
   return entry.value;
+}
+
+/** An installation can replace a binary behind an unchanged command path. */
+export function invalidateCliHarnessStatus(): void {
+  statusCache = undefined;
 }
 
 type JsonLine = Record<string, unknown>;

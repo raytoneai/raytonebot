@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { buildClaudeArgs, buildCodexArgs, claudeEnv, detectCliHarnesses, runClaudeCode, runCodex } from "./cliHarness.ts";
+import { buildClaudeArgs, buildCodexArgs, claudeEnv, detectCliHarnesses, invalidateCliHarnessStatus, runClaudeCode, runCodex } from "./cliHarness.ts";
 import {
   createClaudeStreamTranslator,
   createCodexStreamTranslator,
@@ -326,6 +326,13 @@ const timer = setInterval(() => {
 
     const cached = await detectCliHarnesses();
     assert.equal(cached.find(item => item.id === "claude-code")?.version, "2.0.0-fresh");
+
+    const beforeInstall = detectCliHarnesses({ refresh: true });
+    invalidateCliHarnessStatus();
+    const afterInstall = detectCliHarnesses({ refresh: true });
+    assert.notEqual(afterInstall, beforeInstall, "installation invalidates even a pending probe with unchanged paths");
+    assert.equal(detectCliHarnesses(), afterInstall);
+    await Promise.all([beforeInstall, afterInstall]);
   } finally {
     for (const [key, value] of [["RAYTONEBOT_CLAUDE_BIN", saved.claude], ["RAYTONEBOT_CODEX_BIN", saved.codex], ["RAYTONEBOT_DSH_BIN", saved.dsh]] as const) {
       if (value === undefined) delete process.env[key];
