@@ -121,7 +121,7 @@ test("tool disclosures, output close and opened output tabs use localized access
   }
 });
 
-test("the optional tool bar indicates activity, not completion percentage", () => {
+test("tool indicators distinguish activity from completion", () => {
   const project = { ...modules.project, toolCalls: { ...modules.project.toolCalls, progress: "bar" } };
   for (const locale of locales) {
     const copy = modules.uiCopy[locale].chat.toolCard.state;
@@ -130,9 +130,13 @@ test("the optional tool bar indicates activity, not completion percentage", () =
       const card = (config: typeof project) => render(createElement(modules.ToolCallCard, { project: config, tool }), locale);
       const html = card(project);
       assert.ok(html.includes(copy[status]));
-      assert.equal(html.includes('class="tool-progress"'), status === "running" || status === "args_streaming");
+      const active = status === "running" || status === "args_streaming";
+      assert.equal(html.includes('class="tool-progress"'), active);
       assert.doesNotMatch(html, /aria-valuenow|width:\s*\d+%/);
-      assert.doesNotMatch(card(modules.project), /class="tool-progress"/);
+      const iconOnly = card(modules.project);
+      assert.doesNotMatch(iconOnly, /class="tool-progress"/);
+      assert.equal(iconOnly.includes("lucide-circle-check"), status === "success");
+      if (active) assert.match(iconOnly, /lucide-wrench/);
     }
   }
 });

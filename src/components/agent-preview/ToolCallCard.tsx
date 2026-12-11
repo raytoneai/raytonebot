@@ -230,6 +230,9 @@ function ToolStatusIcon({
   if ((status === "running" || status === "args_streaming" || status === "success") && action) {
     return <StateIcon slot={toolActionIconSlot(action)} size={13} />;
   }
+  if (status === "running" || status === "args_streaming") {
+    return <StateIcon slot="tool.in_progress" size={15} />;
+  }
   if (status === "error") {
     return <StateIcon slot="tool.failed" size={15} />;
   }
