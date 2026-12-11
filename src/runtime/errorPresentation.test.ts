@@ -120,3 +120,19 @@ test("tool disclosures, output close and opened output tabs use localized access
     assert.ok(modal.includes(`role="tablist" aria-label="${copy.workspace.outputFrame.openedOutput}"`));
   }
 });
+
+test("the optional tool bar indicates activity, not completion percentage", () => {
+  const project = { ...modules.project, toolCalls: { ...modules.project.toolCalls, progress: "bar" } };
+  for (const locale of locales) {
+    const copy = modules.uiCopy[locale].chat.toolCard.state;
+    for (const status of ["args_streaming", "running", "awaiting_approval", "success", "error", "cancelled"] as const) {
+      const tool = { kind: "tool", id: "tool", name: "custom_tool", status, open: false };
+      const card = (config: typeof project) => render(createElement(modules.ToolCallCard, { project: config, tool }), locale);
+      const html = card(project);
+      assert.ok(html.includes(copy[status]));
+      assert.equal(html.includes('class="tool-progress"'), status === "running" || status === "args_streaming");
+      assert.doesNotMatch(html, /aria-valuenow|width:\s*\d+%/);
+      assert.doesNotMatch(card(modules.project), /class="tool-progress"/);
+    }
+  }
+});

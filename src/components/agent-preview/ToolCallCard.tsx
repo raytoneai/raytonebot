@@ -48,7 +48,6 @@ export function ToolCallCard({
   const hideDisclosure = toolStyle === "expanded";
   const bodyHasContent = detailMode !== "summary" && Boolean(inputBlock || outputBlock || hasFileReferences);
   const renderedOpen = shouldForceOpen || open;
-  const showProgress = project.toolCalls.progress === "bar";
   const showHeaderPreview = !hasFileReferences;
   const headerPreview = toolAction
     ? filePresentation.actionPreview
@@ -147,7 +146,7 @@ export function ToolCallCard({
           </button>
         ) : null}
       </div>
-      {showProgress ? <ToolProgress status={tool.status} /> : null}
+      {project.toolCalls.progress === "bar" && isRunningTool(tool) ? <div className="tool-progress" aria-hidden="true" /> : null}
       <AnimatePresence initial={false}>
         {renderedOpen && bodyHasContent ? (
           <motion.div
@@ -219,16 +218,6 @@ export type ApprovalDecision = "yes" | "always" | "no";
 
 function isMcpTool(tool: AgentUXToolTimelineItem): boolean {
   return /\(mcp\)/i.test(tool.title ?? "") || /mcp/i.test(tool.name ?? "");
-}
-
-function ToolProgress({ status }: { status: AgentUXToolTimelineItem["status"] }) {
-  const progress = status === "running" || status === "args_streaming" ? 58 : status === "awaiting_approval" ? 36 : 100;
-
-  return (
-    <div className="tool-progress" aria-hidden="true" data-status={status}>
-      <span style={{ width: `${progress}%` }} />
-    </div>
-  );
 }
 
 function ToolStatusIcon({

@@ -2712,16 +2712,18 @@ textarea:focus-visible {
   background: var(--surface-inset);
 }
 
-.tool-progress span {
+.tool-progress::after {
+  content: "";
   display: block;
+  width: 25%;
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
+  animation: tool-progress-running 1.4s ease-in-out infinite;
 }
 
-.tool-progress[data-status="running"] span,
-.tool-progress[data-status="args_streaming"] span {
-  animation: tool-progress-running 1s ease-in-out infinite;
+@media (prefers-reduced-motion: reduce) {
+  .tool-progress { display: none; }
 }
 
 pre {
@@ -5083,12 +5085,6 @@ button.inline-approval-choice:not(:disabled):hover { background: var(--surface-h
   background: transparent;
 }
 
-.preview-frame .tool-card[data-action] .tool-progress[data-status="running"] span,
-.preview-frame .tool-card[data-action] .tool-progress[data-status="args_streaming"] span {
-  animation: none;
-  transform: none;
-}
-
 /* Hover paints the whole card, so keep the header itself transparent. */
 .preview-frame .tool-card-header:hover {
   background: transparent;
@@ -7148,13 +7144,8 @@ button.inline-approval-choice:not(:disabled):hover { background: var(--surface-h
 }
 
 @keyframes tool-progress-running {
-  0%,
-  100% {
-    transform: translateX(-16%);
-  }
-  50% {
-    transform: translateX(12%);
-  }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(400%); }
 }
 
 .preview-frame .media-generation-inline {
