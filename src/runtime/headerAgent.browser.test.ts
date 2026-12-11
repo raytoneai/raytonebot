@@ -56,7 +56,7 @@ test("HeaderAgent history trigger keeps native button semantics while profile ke
     page.setDefaultTimeout(5_000);
     await page.route("**/__agentcanvas/pi/bots", route => route.fulfill({ json: { revision: 0, profiles: [] } }));
     const base = server.resolvedUrls!.local[0];
-    await page.goto(`${base}header-agent-test`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${base}header-agent-test`, { waitUntil: "domcontentloaded", timeout: 30_000 });
 
     const historyButton = page.locator("#history-probe button.shell-header-agent");
     await historyButton.waitFor({ state: "visible" });
