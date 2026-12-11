@@ -50,12 +50,23 @@ test('secret scan flags known credential formats outside tests and ignores ordin
   for (const secret of samples) {
     assert.equal(checkSecrets('src/pi/config.ts', `const key = "${secret}";`).length, 1, secret);
     assert.deepEqual(checkSecrets('src/pi/config.test.ts', `const key = "${secret}";`), []);
-    assert.deepEqual(checkSecrets('output/eval/probes-redact.mjs', `const key = "${secret}";`), []);
+    assert.equal(checkSecrets('output/eval/probes-redact.mjs', `const key = "${secret}";`).length, 1);
     assert.equal(checkSecrets('output/eval/notes.mjs', `const key = "${secret}";`).length, 1);
   }
   for (const benign of ['scikit-learn sk-learn task-skills', 'AKIAshort', 'sha 8e31c3ba8f2b2e4cb481f3675250c4380379dcf2', 'ghp_short', 'time 12:30:45']) {
     assert.deepEqual(checkSecrets('src/pi/config.ts', benign), [], benign);
   }
+});
+
+test('the archived redaction probe allows only the inert stress fixture', () => {
+  const path = 'output/instruction-ablation-2026-12-11/probes-redact.mjs';
+  const header = ['-----BEGIN ', 'PRIVATE KEY-----'].join('');
+  const fixture = `'${header}'.repeat(5_000)`;
+  assert.deepEqual(checkSecrets(path, fixture), []);
+  assert.equal(checkSecrets(path, `${fixture}; ${header}`).length, 1);
+  assert.equal(checkSecrets(path, header).length, 1);
+  assert.equal(checkSecrets(path, `${fixture}; ${'ghp_' + 'b'.repeat(36)}`).length, 1);
+  assert.equal(checkSecrets('output/another-audit/probes-redact.mjs', fixture).length, 1);
 });
 
 test('Phosphor imports are limited to the brand/weight owners', () => {

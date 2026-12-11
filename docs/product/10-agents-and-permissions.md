@@ -6,9 +6,9 @@
 
 安装 `npm install -g @deepseek-ai/dsh@0.2.1-rc.2`，用 `dsh --version` 核对；非 PATH 安装可通过 `RAYTONEBOT_DSH_BIN` 指定实际入口。Linux 隔离部署应由可信部署层安装到 Agent 可读但不可写的路径，并将该入口加入服务 PATH 或通过主机私有环境设置变量；验证隔离契约后还需显式设置 `RAYTONEBOT_DSH_ISOLATED=1`，未设置时隔离模式拒绝启动 DSH。本机模式不需要该开关；安装 Bot 本身不会安装引擎。新入口、审批、思考/文本、工具、产物、停止和历史沿现有界面。本机会话保存在数据目录 `dsh/<conversationId>/sessions/`，Linux 隔离会话保存在 Agent HOME 的 `.raytone-dsh/`；换进程后续接原 id，丢失则报错。
 
-所有 native/host 工具都先经过 RaytoneBot 的审批规则，拒绝不执行；停止先通知 DSH 取消，让长命令及子进程收尾。个人 `~/.dsh` 列为凭据私有路径。首版文本在模型提交后显示；暂不开放原生历史分支、PTC、自主子 Agent 和后台任务。Linux 隔离运行要求部署满足 [运行契约](02-architecture.md#平台与运行时的边界) 并安装固定版本，实际部署状态按各平台验收；Docker 尚未验证。细节见 ADR-050 与 [本地验收记录](../review-evidence/2026-10-19-dsh/README.md)。
+所有 native/host 工具都先经过 RaytoneBot 的审批规则，拒绝不执行；停止先通知 DSH 取消，让长命令及子进程收尾。个人 `~/.dsh` 列为凭据私有路径。首版文本在模型提交后显示；暂不开放原生历史分支、PTC、自主子 Agent 和后台任务。Linux 隔离运行要求部署满足 [运行契约](06-deployment-runbook.md) 并安装固定版本，实际部署状态按各平台验收；Docker 尚未验证。细节见 ADR-050 与 [本地验收记录](https://github.com/raytoneai/raytonebot/blob/2fa0246459c30aeac669e4b196c266e25fe48725/docs/review-evidence/2026-10-19-dsh/README.md)。
 
-下文描述仓库行为；末尾保留带日期的历史验证记录。各环境的实际部署与验收范围见 [08](08-acceptance.md)、[AgentSphere 运维](06-deployment-runbook.md) 和 [AgentMatrix 部署记录](../agentmatrix-deployment.md)。
+下文描述仓库行为；末尾保留带日期的历史验证记录。各环境的实际部署与验收范围见 [现行部署运维](06-deployment-runbook.md) 与 [历史验收](https://github.com/raytoneai/raytonebot/blob/2fa0246459c30aeac669e4b196c266e25fe48725/docs/product/08-acceptance.md)。
 
 ## 三个预置角色
 
@@ -34,7 +34,7 @@
 
 - **MCP 与 Skills**：未配置 `mcpServerIds` 的旧 Bot 仍可使用全部已启用 MCP，`[]` 明确不分配。MCP 实际调用复核启用状态与当前 Bot 分配；分配不代替 connector 审批，也不信任服务自报的只读标记。主机文本 Skills 在 Settings 原 MCP 分区管理，`skillIds` 缺省为空；模型先读索引，再按需 `read_skill`，未分配、已关闭或删除的正文不可读。文本指引不授权动作、不自动执行脚本；Pi 本机原有非扩展资源发现与云端禁用策略另按下文执行。
 - **记忆**：Settings Memory 管理 global、指定 Bot 或指定群的记忆；缺省旧记录仍为 global。Agent 只看到全局、自己 Bot 与当前父群的条目，不能指定别的 owner ID。`remember` 默认单聊存当前 Bot、群聊存当前群，`forget` 只能删除当前可见条目；两者仍按 connector 询问。只读 `recall_memories` 按最近修改优先分页读取，覆盖自动提示没放下的旧条目；用 `nextCursor` 继续，数据或查询/范围变化后须从第一页重新读取。关闭记忆后既有工具也不可继续操作。
-- **记忆纠正与来源**：明确替换用 `remember({text,replaceId,expectedText,evidence?})` 校验旧文本并原位更新，保留身份和范围，不先删后建；不附新证据会清除旧证据。可选来源 URL/核验日期是提交者记录，不代表主机抓取核验，也不自动检测所有语义冲突。成功压缩或重置原生上下文后，下一次用户轮次重新补发最新记忆；不保证同一轮压缩续跑已补全。[记忆审计与项目交接 Skills](../task-skills/README.md) 需另行安装分配；[记忆导出与恢复](02-architecture.md#主机记忆导出与恢复t610) 是主机运维命令，不是 Agent 工具或自动备份。
+- **记忆纠正与来源**：明确替换用 `remember({text,replaceId,expectedText,evidence?})` 校验旧文本并原位更新，保留身份和范围，不先删后建；不附新证据会清除旧证据。可选来源 URL/核验日期是提交者记录，不代表主机抓取核验，也不自动检测所有语义冲突。成功压缩或重置原生上下文后，下一次用户轮次重新补发最新记忆；不保证同一轮压缩续跑已补全。[记忆审计与项目交接 Skills](../task-skills/README.md) 需另行安装分配；[记忆导出与恢复](06-deployment-runbook.md#backup-and-restore) 是主机运维命令，不是 Agent 工具或自动备份。
 - **旧聊天**：`search_chat_history`/`read_chat_history` 默认只读当前可见会话的公共用户/助手文本；跨会话须由用户在 Composer 引用，授权随已提交轮次保留并继承到分支。工具参数不能自行扩大范围。群成员和委派读取父群，不开放内部子会话；不回读思考、工具原始内容、Vault 等专用秘密输入或原生会话文件。搜索/读取受命中数、窗口和输出长度限制，缺失或越权明确报错。
 - **模型用量**：Settings Usage 只展示主机网关确认的 token、耗时、状态与覆盖完整度。HTTP 直连、本机登录等未观察路径可显示未知，缺失不当作零；没有价格与账单估算。详情接口只返回有界元数据，不返回对话或凭据。
 - **一层委派**：群主持可向已加入的其他 Bot 委派独立只读任务，每请求/群活动任务最多四项；子任务无命令、写入、浏览器、外部 MCP 或再次委派权限。群内保留 2000 字符摘要，主持通过 `group_tasks` 的 taskId/offset 分页读完整公共答案；取消后的迟到输出不再可用，重启中的任务标为待核对，不自动重放。群重置同时重置成员及委派原生会话，不能只清父聊天。
@@ -45,7 +45,7 @@
 
 设置 →「开发者模式」分别控制后台复盘和批准经验复用，默认都关闭。启用后，主机只从已可靠结束的普通单聊中选择复杂任务或明确纠正，空闲时向原任务模型发送一次无工具的分析请求；前台任务到来会取消后台分析。它会增加模型调用，默认每天最多 5 次，可设为 1–20 次，按 UTC 日切；token 记录可能不完整，不是费用账单。
 
-候选经验必须人工批准，复用还需开启相应开关，并限定同 Bot、同引擎的相关任务。经验存在独立的 `learning/state.json`，不改引擎、代码、人设或用户记忆，也不授予工具权限；关闭或删除不能撤回已经进入原生会话的内容，需要干净上下文时新建对话。队列不跨重启保留，不补跑；真实效果尚未证明。完整预算、范围和验收见 [ADR-056](07-decisions.md#adr-056rsl-使用受限后台提议与人工批准经验2026-10-29)。
+候选经验必须人工批准，复用还需开启相应开关，并限定同 Bot、同引擎的相关任务。经验存在独立的 `learning/state.json`，不改引擎、代码、人设或用户记忆，也不授予工具权限；关闭或删除不能撤回已经进入原生会话的内容，需要干净上下文时新建对话。队列不跨重启保留，不补跑；真实效果尚未证明。完整预算、范围和验收见 [ADR-056](https://github.com/raytoneai/raytonebot/blob/2fa0246459c30aeac669e4b196c266e25fe48725/docs/product/07-decisions.md#adr-056rsl-使用受限后台提议与人工批准经验2026-10-29)。
 
 ## Observer（ADR-059，本机实现）
 
@@ -89,7 +89,7 @@ Pi、Claude Code、Codex 和可选 DSH 走同一条事件渲染链路。Claude/C
 
 可执行文件可用 `RAYTONEBOT_CLAUDE_BIN` / `RAYTONEBOT_CODEX_BIN` 指定。`GET /state` 返回 `harnesses`，原侧栏等入口对 `available=false` 显示「不可用」；程序缺失、版本不匹配或部署配置未就绪均可能导致该状态，不能据此断言「未安装」。
 
-设置中的「Agent 环境」提供现有引擎的基础环境检查、手动重查，以及部署能力已配置时的显式官方安装/重装；区分版本、程序和隔离条件问题。安装使用主机固定兼容版本，要求控制会话及空闲环境，包代码以独立安装账号执行，不能接收任意命令或获得主机密钥；不自动安装、登录、更改模型或隔离权限。后续实际 Agent 共用引擎目录、固定探针、特有前置条件及通用安装任务契约，详见[架构与扩展入口](02-architecture.md#agent-环境检查2026-11-03)。
+设置中的「Agent 环境」提供现有引擎的基础环境检查、手动重查，以及部署能力已配置时的显式官方安装/重装；区分版本、程序和隔离条件问题。安装使用主机固定兼容版本，要求控制会话及空闲环境，包代码以独立安装账号执行，不能接收任意命令或获得主机密钥；不自动安装、登录、更改模型或隔离权限。后续实际 Agent 共用引擎目录、固定探针、特有前置条件及通用安装任务契约，详见[架构与扩展入口](https://github.com/raytoneai/raytonebot/blob/2fa0246459c30aeac669e4b196c266e25fe48725/docs/product/02-architecture.md#agent-环境检查2026-11-03)。
 
 代码来源：启动参数与 Claude stdio 审批协议参照 TelegramAgent（`backend/src/claudeCodeRuntime.ts`、`codexCliRuntime.ts`），`process.ts` 原样复制；Claude 环境变量加固清单参照 OpenAgentCore（MIT）。nightly openbot（非商业许可）只借鉴设计，未复制代码。
 
@@ -122,7 +122,7 @@ Pi、Claude Code、Codex 和可选 DSH 走同一条事件渲染链路。Claude/C
 
 委派使用新的隐藏会话，宿主设置 `readOnly/delegated`，即使全部允许也不开放写入或命令。只保留受原策略控制的文件读取、网页搜索/读取、计划和已授权的历史/记忆/文本 Skill 读取；不提供外部 MCP、浏览器/Vault、频道、例行任务、记忆修改、用户提问或再次委派。能力由主机参数设置，子 Agent 的提示或工具参数不能解除限制。相同角色的工作区仍共享，不能把只读委派当作新的物理沙箱。
 
-主持用 `group_tasks` 查询或取消；用户也可在原群发送 `/task <id> cancel`。主轮次成功结束保留后台任务，停止来源轮次取消其未完成委派，全局停止覆盖全部；迟到输出不恢复已取消任务。重启后 pending/running 转 needs_review，系统不重放，需核对后新建委派。结果通过原任务记录及独立的群结果轮次显示，不给结束的父轮追加第二个终态。部署及真实模型验证范围见 [08](08-acceptance.md)。
+主持用 `group_tasks` 查询或取消；用户也可在原群发送 `/task <id> cancel`。主轮次成功结束保留后台任务，停止来源轮次取消其未完成委派，全局停止覆盖全部；迟到输出不恢复已取消任务。重启后 pending/running 转 needs_review，系统不重放，需核对后新建委派。结果通过原任务记录及独立的群结果轮次显示，不给结束的父轮追加第二个终态。部署及真实模型验证范围见 [历史验收](https://github.com/raytoneai/raytonebot/blob/2fa0246459c30aeac669e4b196c266e25fe48725/docs/product/08-acceptance.md)。
 
 ### Linux 边界与剩余限制
 
@@ -133,7 +133,7 @@ Pi、Claude Code、Codex 和可选 DSH 走同一条事件渲染链路。Claude/C
 - 联网工具（ADR-034）：三个引擎都有 `web_search`（Tavily）和 `web_fetch`，由 bot 进程执行，Agent UID 的防火墙不变。读取只到公网地址（连接时检查、跳转重检），只回文本；归为只读，不经审批。`TAVILY_API_KEY` 只在 bot 环境。Claude Code 自带 WebSearch/WebFetch、Codex 自带 web_search 均关闭。
 - 浏览器（ADR-040，含后续有界面模式）：默认使用 Chromium headless shell；AgentSphere 部署可选完整 Chromium + Xvfb（`--headed-browser`），模式在重部署时保留，两种模式都由独立的 `raytone-browser` UID 运行，只能连 bot 的出站代理（127.0.0.1:5191，只到公网 80/443）并在 CDP 端口 5192 回包；配置与下载目录 0700。浏览器工具的审批由 bot 的页面快照判定：读取不问；普通点击/输入/GET 搜索为 `mutating`；用户接管登录过的站点上的写操作为 `connector`，「总是允许」按站点记忆；发送/支付/购买/删除/同意/cookie 横幅、POST 提交、快照不认识的元素为 `outward`；向密码、验证码、卡号字段输入为 `secret`（worker 执行时再检查一次）。下载经大小与文件头检查后写入 Agent 工作区 `downloads/`，可执行文件不保留。
 - 白名单代理不解密 TLS，不是 DLP：不能保证阻止白名单站点上传或站点支持的 HTTP Host 域名前置。三个角色和并行任务仍共享 Agent UID，可以访问彼此的工作区与临时 token；当前范围是单用户 bot 与 Agent 的隔离，不是多租户或逐任务隔离。
-- macOS 开发不创建系统用户或防火墙，不具备以上硬边界。生产实例未更新之前仍保留旧架构风险。新 UID/原生会话目录已在两个独立 Linux 测试实例间完成恢复演练，三个引擎续接通过；具体范围见 [08](08-acceptance.md) G 组。
+- macOS 开发不创建系统用户或防火墙，不具备以上硬边界。生产实例未更新之前仍保留旧架构风险。新 UID/原生会话目录已在两个独立 Linux 测试实例间完成恢复演练，三个引擎续接通过；具体范围见 [历史验收](https://github.com/raytoneai/raytonebot/blob/2fa0246459c30aeac669e4b196c266e25fe48725/docs/product/08-acceptance.md) G 组。
 
 ## 验证记录（2026-10-03，本机）
 

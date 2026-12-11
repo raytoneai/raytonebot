@@ -75,12 +75,19 @@ const SECRET_FORMATS = [
   ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ['Telegram bot token', /\b\d{6,12}:[A-Za-z0-9_-]{30,}\b/],
 ];
-const isTest = file => /\.test\.[cm]?[jt]sx?$|(?:^|\/)test_[^/]+\.py$|(?:^|\/)testdata\/|^output\/[^/]+\/probes-[^/]+\.mjs$/.test(file);
+const isTest = file => /\.test\.[cm]?[jt]sx?$|(?:^|\/)test_[^/]+\.py$|(?:^|\/)testdata\//.test(file);
+
+const REDACTION_PROBE = 'output/instruction-ablation-2026-12-11/probes-redact.mjs';
+// The probe repeats an inert header, not a key. Scan the rest of the file normally.
+const PRIVATE_KEY_STRESS_FIXTURE = "'-----BEGIN " + "PRIVATE KEY-----'.repeat(5_000)";
 
 export function checkSecrets(file, source) {
   if (isTest(file) || file === 'package-lock.json' || file.startsWith('vendor/')) return [];
-  return source.split('\n').flatMap((line, index) => SECRET_FORMATS.filter(([, pattern]) => pattern.test(line))
-    .map(([name]) => `${file}:${index + 1}: looks like a real ${name}; keep credentials in the environment or the host secret store`));
+  return source.split('\n').flatMap((line, index) => {
+    const text = file === REDACTION_PROBE ? line.replace(PRIVATE_KEY_STRESS_FIXTURE, '') : line;
+    return SECRET_FORMATS.filter(([, pattern]) => pattern.test(text))
+      .map(([name]) => `${file}:${index + 1}: looks like a real ${name}; keep credentials in the environment or the host secret store`);
+  });
 }
 
 const ICON_OWNERS = new Set(['src/agentmatrix/icons.tsx', 'src/components/agent-preview/outputframe/BrowserView.tsx']);
@@ -90,7 +97,7 @@ export function checkIconImports(file, source) {
 }
 
 /** Current guidance docs: relative links must resolve and `npm run <script>` must exist. Dated records are exempt. */
-export const GUIDANCE_DOCS = ['AGENTS.md', 'README.md', '.impeccable.md', 'docs/product/README.md'];
+export const GUIDANCE_DOCS = ['AGENTS.md', 'README.md', '.impeccable.md', 'docs/product/README.md', 'docs/product/06-deployment-runbook.md', 'docs/product/10-agents-and-permissions.md'];
 export function checkDocReferences(file, source, { exists, scripts }) {
   const failures = [];
   for (const [, target] of source.matchAll(/\]\(([^)\s]+)\)/g)) {
