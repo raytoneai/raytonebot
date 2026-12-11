@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ComposerDraft, ComposerRunOptions } from "../components/agent-preview/ComposerFrame";
 import type { EphemeralPiConversation } from "../pi/piConversationState";
 import { acceptedComposerDraft, hasComposerDraft, hasSavedState, openComposerDraftStore, readComposerDrafts, savedComposerDraft, writeComposerDraft, type SavedComposerDraft } from "./composerDraftStore";
-import { enqueueDraft, withoutAccepted, type FollowUpQueue, type QueuePause, type QueuedMessage } from "./followUpQueue";
+import { draftFromQueuedMessage, enqueueDraft, withoutAccepted, type FollowUpQueue, type QueuePause, type QueuedMessage } from "./followUpQueue";
 
 const emptyDraft = (): ComposerDraft => ({ prompt: "", attachments: [] });
 type DraftStatus = "loading" | "saving" | "saved" | "unavailable" | "conflict";
@@ -123,7 +123,7 @@ export function useComposerDrafts() {
   function editQueued(conversation: EphemeralPiConversation, id: string) {
     const item = currentQueues.current[conversation.id]?.items.find((entry) => entry.id === id);
     if (!item || hasComposerDraft(current.current[conversation.id])) return;
-    return update(conversation, (draft) => ({ prompt: item.prompt, attachments: item.attachments, runOptions: draft.runOptions }),
+    return update(conversation, () => draftFromQueuedMessage(item),
       (queue) => withoutAccepted(queue, new Set([id])));
   }
 

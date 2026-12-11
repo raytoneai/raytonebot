@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { AgentUXEvent } from "@agent-ux/protocol";
 import { hasSavedState, readComposerDrafts, savedComposerDraft } from "./composerDraftStore.ts";
-import { enqueueDraft, lastRunOutcome, nextQueueStep, queuedPrompt, withoutAccepted, type FollowUpQueue } from "./followUpQueue.ts";
+import { draftFromQueuedMessage, enqueueDraft, lastRunOutcome, nextQueueStep, queuedPrompt, withoutAccepted, type FollowUpQueue } from "./followUpQueue.ts";
 
 const finished = (runId: string, status?: string) => ({ type: "run.finished", runId, payload: status ? { status } : {} }) as unknown as AgentUXEvent;
 const failed = (runId: string) => ({ type: "run.error", runId, payload: { message: "x" } }) as unknown as AgentUXEvent;
@@ -16,6 +16,24 @@ test("queuing moves text and files out of the draft, keeps the conversation's op
   assert.deepEqual(queued, { id: "pi_export_a", createdAt: 5, prompt: "  next  ", attachments: [file], runOptions: { permissionMode: "auto", budgetMode: "fast" } });
   assert.equal(queuedPrompt(queued), "next");
   assert.equal(queuedPrompt({ prompt: " ", attachments: [file] }), "notes.txt", "file-only follow-ups send like the composer does");
+});
+
+test("editing and re-queuing a follow-up preserves its execution options and files", () => {
+  const file = { id: "f", file: new File(["x"], "notes.txt"), name: "notes.txt", isImage: false };
+  const options = { permissionMode: "request", budgetMode: "expert" } as const;
+  const { item: queued } = enqueueDraft({ prompt: "first draft", attachments: [file] }, options, "first");
+  const draft = draftFromQueuedMessage(queued);
+  assert.deepEqual(draft, { prompt: "first draft", attachments: [file], runOptions: options });
+  const edited = { ...draft, prompt: "revised text" };
+  const next = enqueueDraft(edited, { ...options, ...edited.runOptions }, "next").item;
+  assert.deepEqual(next.runOptions, options);
+  assert.deepEqual(next.attachments, [file]);
+});
+
+test("editing a restored follow-up without a saved permission asks first", () => {
+  const restored = { ...item("older"), runOptions: { budgetMode: "fast" as const } };
+  assert.deepEqual(draftFromQueuedMessage(restored).runOptions, { permissionMode: "request", budgetMode: "fast" });
+  assert.deepEqual(draftFromQueuedMessage(item("legacy")).runOptions, { permissionMode: "request", budgetMode: "medium" });
 });
 
 test("the head is sent only after a turn that ended well, one at a time and in order", () => {
