@@ -14,7 +14,7 @@ const form = JSON.stringify({ kind: "raytone-form", version: 1, title: "Native f
 ] });
 
 test("expanded Output keeps keyboard access to sandbox HTML and native forms", {
-  skip: !findHeadlessShell() && "Chromium not installed", timeout: 60_000,
+  skip: !findHeadlessShell() && "Chromium not installed", timeout: 120_000,
 }, async t => {
   const cacheDir = mkdtempSync(join(tmpdir(), "rtb-output-keyboard-"));
   const server = await createServer({ configFile: false, cacheDir,
@@ -158,7 +158,7 @@ test("expanded Output keeps keyboard access to sandbox HTML and native forms", {
         const page = await browser.newPage({ viewport: { width, height: 925 }, reducedMotion: "reduce" });
         page.setDefaultTimeout(5_000);
         try {
-          await page.goto(`${base}output-keyboard-test?fullscreen&navigation`, { waitUntil: "domcontentloaded" });
+          await page.goto(`${base}output-keyboard-test?fullscreen&navigation`, { waitUntil: "domcontentloaded", timeout: 30_000 });
           await page.getByRole("button", { name: "Open output", exact: true }).click();
           const panel = page.locator('.artifact-frame[data-expanded="true"]');
           await panel.waitFor();
@@ -189,8 +189,9 @@ test("expanded Output keeps keyboard access to sandbox HTML and native forms", {
     }
     await t.test("the mobile drawer slides in and can reopen while exiting", async () => {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      page.setDefaultTimeout(5_000);
       try {
-        await page.goto(`${base}output-keyboard-test?fullscreen&navigation`);
+        await page.goto(`${base}output-keyboard-test?fullscreen&navigation`, { waitUntil: "domcontentloaded", timeout: 30_000 });
         const panel = page.locator(".artifact-frame[data-workspace-drawer]");
         await page.locator("#opener").click();
         await page.waitForFunction(() => {

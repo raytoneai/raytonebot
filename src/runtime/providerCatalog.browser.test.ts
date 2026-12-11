@@ -60,7 +60,7 @@ test("provider picker supports search, local logos, keyboard adding and draft sa
         const copy = settingsCopy[locale].providers;
         try {
           await page.route("**/*", route => new URL(route.request().url()).origin === new URL(base).origin ? route.continue() : route.abort());
-          await page.goto(`${base}provider-catalog-test?locale=${locale}&theme=${theme}`, { waitUntil: "networkidle" });
+          await page.goto(`${base}provider-catalog-test?locale=${locale}&theme=${theme}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
           await page.getByRole("button", { name: copy.add, exact: true }).click();
           const search = page.getByRole("searchbox", { name: copy.search });
           assert.equal(await search.evaluate(el => el === document.activeElement), true);

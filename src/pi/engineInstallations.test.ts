@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { withTestDeadline } from "./testSupport/withTestDeadline.ts";
 import { createEngineInstallations, EngineInstallError, runHostInstaller, type EngineInstallBackend } from "./engineInstallations.ts";
 import { createPiRuntimeController } from "./piRuntimeController.ts";
 
@@ -119,7 +120,7 @@ test("dispose finishes within its bounded timeout even if an installation backen
   try {
     service.start("dsh", randomUUID());
     const start = Date.now();
-    await service.dispose();
+    await withTestDeadline(service.dispose(), "installer disposal", 1000);
     const elapsed = Date.now() - start;
     assert.ok(elapsed < 1000, `dispose should be bounded; took ${elapsed}ms`);
   } finally {
