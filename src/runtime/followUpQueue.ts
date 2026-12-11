@@ -24,6 +24,17 @@ export function enqueueDraft(draft: ComposerDraft, options: ComposerRunOptions, 
   return { item, draft: { prompt: "", attachments: [], runOptions: draft.runOptions } satisfies ComposerDraft };
 }
 
+export function draftFromQueuedMessage(item: QueuedMessage): ComposerDraft {
+  return {
+    prompt: item.prompt,
+    attachments: item.attachments,
+    runOptions: {
+      permissionMode: item.runOptions?.permissionMode ?? "request",
+      budgetMode: item.runOptions?.budgetMode ?? "medium",
+    },
+  };
+}
+
 export function lastRunOutcome(events: readonly AgentUXEvent[]): { runId?: string; status: "success" | "cancelled" | "error" } | undefined {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index];
