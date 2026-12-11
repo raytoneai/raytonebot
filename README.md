@@ -10,15 +10,15 @@ RaytoneBot 是一个单用户 AI 工作助手。你可以在浏览器里给 Bot 
 - **连接持续工作能力**：配置 IM 频道、远程 MCP、分范围记忆和例行任务；可显式引用其他聊天供 Agent 回查。有浏览器运行环境时可查看画面、接管操作，并通过 Login Vault 逐次授权填入登录信息。
 - **审核任务经验**：设置 →「开发者模式」提供可选 RSL 任务复盘与经验复用，默认关闭。启用后在空闲时使用原任务模型生成候选，人工批准后才可复用，额外模型调用受每日次数限制；效果仍待验证。
 
-[任务 Skills](docs/task-skills/README.md) 提供研究报告、增量更新、记忆审计和项目交接文本，需在设置中保存并分配给 Bot，克隆仓库不会自动安装。记忆支持分页回查、明确替换旧条目及记录来源/核验日期；另有[主机记忆导出与恢复命令](docs/product/02-architecture.md#主机记忆导出与恢复t610)。文件版本只在显式要求保留时保存，不是自动保存或完整实例备份。
+[任务 Skills](docs/task-skills/README.md) 提供研究报告、增量更新、记忆审计和项目交接文本，需在设置中保存并分配给 Bot，克隆仓库不会自动安装。记忆支持分页回查、明确替换旧条目及记录来源/核验日期。文件版本只在显式要求保留时保存，不是自动保存或完整实例备份。
 
-各能力的实现、验收和部署范围见 [路线图](docs/product/03-roadmap.md) 与 [验收记录](docs/product/08-acceptance.md)。例行任务只在主机运行时按时触发；云环境休眠期间需要外部唤醒。DSH 在 Linux 隔离环境的部署和验收范围见引擎说明。
+各能力的实现与部署范围见 [路线图](docs/product/03-roadmap.md)。例行任务只在主机运行时按时触发；云环境休眠期间需要外部唤醒。DSH 在 Linux 隔离环境的部署和验收范围见引擎说明。
 
 ## 本机启动
 
 需要 **Node.js 22.19+** 和 npm。
 
-冻结的 `vendor/**/dist/` 已随 Git 仓库分发，新 clone 或 worktree 可直接安装依赖并启动，无需手工复制或重新生成 SDK。目录与发布约束见 [依赖说明](docs/product/04-dependency-exit.md#冻结产物的仓库分发)。
+冻结的 `vendor/**/dist/` 已随 Git 仓库分发，新 clone 或 worktree 可直接安装依赖并启动，无需手工复制或重新生成 SDK。改动由 `npm run check:contracts` 的 vendor 完整性检查把关。
 
 ```bash
 npm install
@@ -27,7 +27,7 @@ npm run dev
 
 在交互式终端中运行 `npm run dev` 会自动打开带一次性授权入口的本地浏览器页面（访问地址为 **http://127.0.0.1:5188/**，Vite 同时启动前端和 Node Agent 主机，不需要另起后端）。在终端中按 `a`（+ Enter）可随时重新打开新的已授权入口；若直接打开未授权的裸地址 **http://127.0.0.1:5188/**，页面会提示需要主机授权。
 
-首次使用，在设置 →「模型服务」中配置服务商、模型和 API key，点击保存后由主机加密持久化。输入框留空保留已存密钥，删除需显式操作；浏览器不保存或回读密钥。也可在启动进程的环境中提供指定变量，内置 DeepSeek 配置使用 `DEEPSEEK_API_KEY`。配置与密钥存于 `<dataDir>.provider-secrets/`，不包含在普通数据备份中，恢复方法见 [凭据说明](docs/product/12-provider-credentials-proposal.md)。Bot 专属模型优先于默认服务；停用服务会阻止继续调用，但保留配置和凭据。
+首次使用，在设置 →「模型服务」中配置服务商、模型和 API key，点击保存后由主机加密持久化。输入框留空保留已存密钥，删除需显式操作；浏览器不保存或回读密钥。也可在启动进程的环境中提供指定变量，内置 DeepSeek 配置使用 `DEEPSEEK_API_KEY`。配置与密钥存于 `<dataDir>.provider-secrets/`，不包含在普通数据备份中。Bot 专属模型优先于默认服务；停用服务会阻止继续调用，但保留配置和凭据。
 
 Pi SDK 随项目依赖安装。Claude Code、Codex 和 DSH 需要另行安装相应 CLI；界面会报告不可用的引擎。安装要求、模型来源和权限规则见 [引擎与权限](docs/product/10-agents-and-permissions.md)。
 
@@ -59,10 +59,10 @@ npm run preview
 
 | 路径 | 文档与边界 |
 | --- | --- |
-| AgentSphere | [部署运维手册](docs/product/06-deployment-runbook.md)：部署、暂停/唤醒、备份与恢复；包含独立 Agent/browser UID 和网络隔离配置 |
-| AgentMatrix | [部署记录与命令](docs/agentmatrix-deployment.md)：已有首个可运行部署；浏览器依赖、隔离、常驻策略及完整恢复仍有缺口 |
+| AgentSphere | `scripts/agentsphere/`：部署、暂停/唤醒、备份与恢复；包含独立 Agent/browser UID 和网络隔离配置 |
+| AgentMatrix | `npm run am:plan` 等 `am:*` 命令（`scripts/agentmatrix/`）：已有首个可运行部署；浏览器依赖、隔离、常驻策略及完整恢复仍有缺口 |
 
-实例地址、凭据位置和部署证据由各部署文档维护。本机验证通过不代表云端已更新。
+实例地址和凭据位置以本机部署状态文件为准。本机验证通过不代表云端已更新。
 
 ## 开发与验证
 
@@ -87,4 +87,4 @@ npm run preview
 | `docs/product/` | 产品范围、架构、路线图、决策与验收 |
 | `vendor/` | 冻结的 AgentUX SDK 与导出合同构建产物 |
 
-前端基于 Vite、React、TypeScript，最初分叉自 AgentCanvas 导出，现已独立维护。来源、许可和依赖边界见 [依赖说明](docs/product/04-dependency-exit.md)。
+前端基于 Vite、React、TypeScript，最初分叉自 AgentCanvas 导出，现已独立维护。来源与许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

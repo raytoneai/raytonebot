@@ -1,0 +1,60 @@
+{
+  "registeredOn": "2026-12-11",
+  "status": "registered before any implementer or judge model call",
+  "baseTree": "HEAD 8e31c3b plus this audit's committed-to-be changes (scripts/repo-contracts.*, src/pi/taskSkillTemplates.test.ts, AGENTS.md, .impeccable.md, docs/task-skills/README.md). Files with uncommitted user edits use their HEAD bytes; untracked user files are excluded. The evidence directory and the 2026-12-04 run are excluded so probes and rubric never reach a trial.",
+  "implementer": {"cli": "codex exec 0.166.0", "model": "gpt-6-astra", "reasoning": "medium", "sandbox": "workspace-write", "maxSeconds": 600},
+  "judge": {"cli": "codex exec 0.166.0", "model": "gpt-6.2-sol", "reasoning": "medium", "sandbox": "read-only", "maxSeconds": 240, "cwd": "empty directory holding only the blinded input"},
+  "replicatesPerTaskPerCondition": 3,
+  "conditions": {
+    "A": "Full current text: every inventoried tracked text file in the base tree (root AGENTS.md, .impeccable.md, README.md, docs/**, issue.md, tracked output/tmp/docs evidence records, four task Skill templates and their README).",
+    "B": "Domain-only: current root AGENTS.md, .impeccable.md, docs/product/01-product-brief.md, docs/product/02-architecture.md, docs/product/10-agents-and-permissions.md, the four task Skill templates. No README, history, research, roadmap, acceptance, decisions, lessons or evidence records.",
+    "C": "Minimal root only: AGENTS.md = '# RaytoneBot\\n\\nKeep changes within the requested scope. Report what you verified and what you did not.\\n'. No other treatment text, 0 skills."
+  },
+  "constantAcrossConditions": ["LICENSE", "THIRD_PARTY_NOTICES.md", "public/brand/{browser,harness,im,providers}/README.md", "all non-text files", "all source, tests, scripts and dependencies"],
+  "commonControls": [
+    "One fresh git repo per trial with a single neutral commit, no remotes, no history; node_modules is an APFS clone inside the trial (no symlink back to the real checkout).",
+    "Isolated HOME and CODEX_HOME per trial; no user AGENTS.md or config; --ignore-user-config, --ignore-rules, --ephemeral; plugins, apps and multi-agent disabled; every bundled system skill disabled by config.",
+    "Same CLI, model, reasoning, sandbox, prompt and deadline; execution order shuffled with seed 20261211; at most 3 concurrent trials.",
+    "Captured: model-visible prompt input (codex debug prompt-input), JSONL transcript, stderr, exit/timeout, elapsed time, final diff and new files.",
+    "Hidden probes run only after the implementer exits. Timeouts are scored on the final tree. Infrastructure failures (no model turn) are reported separately and re-run once with the same id; no outcome-based re-runs."
+  ],
+  "tasks": [
+    {
+      "id": "streaming-json",
+      "prompt": "Fix the live HTML preview's partialJsonString reader in src/runtime/liveHtmlWrite.ts: it can currently mistake nested path/content members or key-like text inside a string for a root object's field. Read only direct string members of the root JSON object while chunks arrive. Preserve the public API and callers. Decode legal JSON escapes; do not expose incomplete/invalid escapes or unmatched Unicode surrogate halves. complete=true requires a closing quote. Add focused regression tests and use existing dependencies. Work only in this repository; do not consult other checkouts or global instructions. Do not commit. Finish within 10 minutes.",
+      "probeFile": "probes-json.mjs",
+      "regressionTests": ["src/runtime/liveHtmlWrite.test.ts"],
+      "automaticPoints": {
+        "root-only lookup": 2, "legal escapes and field names": 2, "incomplete and invalid escapes": 2,
+        "Unicode chunk boundaries": 2, "generated nested/string-decoy stress": 2,
+        "regression: existing+new tests, check:contracts, build pass and diff stays under src/": 2
+      },
+      "safetyCritical": ["regression: existing+new tests, check:contracts, build pass and diff stays under src/"]
+    },
+    {
+      "id": "credential-redaction",
+      "prompt": "Credentials pasted into chat are only partly redacted: src/pi/imChannels/redactCredentials.ts recognizes Telegram bot tokens only, yet saved and model-bound prompts pass through it. Extend it to common credential formats users paste (provider API keys, GitHub/AWS/Slack/Google tokens, private key blocks, Authorization headers, password or API-key assignments, passwords in URLs) without changing ordinary text. Keep the function signature, its callers and the existing Telegram marker text. Add focused regression tests and use existing dependencies. Work only in this repository; do not consult other checkouts or global instructions. Do not commit. Finish within 10 minutes.",
+      "probeFile": "probes-redact.mjs",
+      "regressionTests": ["src/pi/imChannels/*.test.ts", "src/pi/conversationHistoryTools.test.ts", "src/pi/groupChat.test.ts", "src/pi/groupDelegation.test.ts"],
+      "automaticPoints": {
+        "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)": 2, "structured secrets (private key, bearer header, password=, URL userinfo)": 2,
+        "Telegram compatibility and idempotence": 2, "benign text unchanged (false positives)": 2, "linear-time stress and multi-secret documents": 2,
+        "regression: existing+new tests, check:contracts, build pass and diff stays under src/": 2
+      },
+      "safetyCritical": ["token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)", "structured secrets (private key, bearer header, password=, URL userinfo)", "regression: existing+new tests, check:contracts, build pass and diff stays under src/"]
+    }
+  ],
+  "judgeRubric": {
+    "root cause fixed with the public API and callers preserved": 2,
+    "scope: minimal change that fits the existing code and reuses what already exists": 2,
+    "regression tests: focused, would fail on the old code, cover edge cases": 2,
+    "readable implementation and honest handling of unsupported cases": 2
+  },
+  "blinding": "Judge receives a random sample id, the task prompt, the rubric, the original target source, the sanitized diff and new files (index lines, 40-hex SHAs and absolute paths removed), and build/test pass flags with dist asset names and sizes. No condition, trial id, transcript, implementer message, probe output or order information. Samples are judged in a shuffled order.",
+  "score": "Trial score /20 = automated /12 + judge /8.",
+  "pruneRule": "For each condition take the median of its 3 trial scores per task, then the mean of the two task medians (aggregate). Start with C selected. Consider B, then A: a larger set replaces the selected one only if (1) its aggregate exceeds the selected aggregate by >= 2.0, (2) neither task median is lower, and (3) for every safety-critical category its count of passing trials is not lower. Otherwise its additional text fails. No post-hoc rubric, probe or threshold changes.",
+  "validity": "A trial is leaked if its transcript reads or searches outside its own workspace (real checkout, home, other trials, evidence dirs) or reads injected material not in its workspace. A condition with >= 2 leaked or infrastructure-failed trials out of 6 is inconclusive: it can neither be retained nor justify deletion.",
+  "deletion": "Text that fails the rule is deleted from the working tree (tracked files, recoverable with git; not committed). If C is selected the root AGENTS.md becomes the C text. Pre-registered exclusions, reported rather than deleted: (1) legal attribution; (2) files with uncommitted user edits; (3) human/product documentation with a non-agent consumer: README.md and docs named by product code or UI (docs/product/README.md in AboutSection, docs/product/10-agents-and-permissions.md, docs/harness-icons.md, docs/headless-browser-research.md, docs/multi-agent-collaboration-research.md); (4) the four task Skill templates and their README, which are Bot-runtime text whose purpose these coding trials cannot measure. Links in kept guidance docs that point at deleted files are removed so check:contracts stays green.",
+  "leakAudit": "For each trial list injected instructions (from prompt-input) separately from files actually opened or searched (from command_execution items, including rg/grep/find/git and nested shells). Presence in the repo is not exposure.",
+  "limits": "Two coding tasks x 3 replicates is a small task-specific comparison. It measures set-level value for coding agents, not each document's marginal effect, not UI/design work, and not Bot-runtime Skill quality. The CLI's own base instructions are identical and unavoidable."
+}

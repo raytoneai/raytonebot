@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkImports, checkRepository, vendorHashes } from './repo-contracts.mjs';
+import { checkDocReferences, checkIconImports, checkImports, checkRepository, checkSecrets, vendorHashes } from './repo-contracts.mjs';
 
 test('fixture boundaries reject imports, re-exports, dynamic imports and require, including intermediate barrels', () => {
   for (const source of [
@@ -41,4 +41,32 @@ test('contracts detect vendor edits, additions, deletions and transport regressi
     writeFileSync(join(root, 'src/exported-project.ts'), 'const project = { runtime: { transport: "sse" } };');
     assert.equal(checkRepository(root).length, 3);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('secret scan flags known credential formats outside tests and ignores ordinary text', () => {
+  // Assembled at runtime so this file itself never contains a matching literal.
+  const samples = [['sk-', 'proj-', 'a'.repeat(40)], ['AKIA', 'ABCDEFGHIJKLMNOP'], ['ghp_', 'b'.repeat(36)], ['xoxb-', '1234567890-abc'],
+    ['AIza', 'c'.repeat(35)], ['-----BEGIN RSA ', 'PRIVATE KEY-----'], ['123456789:', 'd'.repeat(35)]].map(parts => parts.join(''));
+  for (const secret of samples) {
+    assert.equal(checkSecrets('src/pi/config.ts', `const key = "${secret}";`).length, 1, secret);
+    assert.deepEqual(checkSecrets('src/pi/config.test.ts', `const key = "${secret}";`), []);
+    assert.deepEqual(checkSecrets('output/eval/probes-redact.mjs', `const key = "${secret}";`), []);
+    assert.equal(checkSecrets('output/eval/notes.mjs', `const key = "${secret}";`).length, 1);
+  }
+  for (const benign of ['scikit-learn sk-learn task-skills', 'AKIAshort', 'sha 8e31c3ba8f2b2e4cb481f3675250c4380379dcf2', 'ghp_short', 'time 12:30:45']) {
+    assert.deepEqual(checkSecrets('src/pi/config.ts', benign), [], benign);
+  }
+});
+
+test('Phosphor imports are limited to the brand/weight owners', () => {
+  const source = 'import { Robot } from "@phosphor-icons/react";';
+  assert.equal(checkIconImports('src/components/shell/New.tsx', source).length, 1);
+  assert.deepEqual(checkIconImports('src/agentmatrix/icons.tsx', source), []);
+  assert.deepEqual(checkIconImports('src/components/shell/New.tsx', 'import { Bot } from "lucide-react";'), []);
+});
+
+test('guidance docs fail on dangling relative links and unknown npm scripts', () => {
+  const context = { exists: path => ['docs/product/README.md', 'README.md'].includes(path), scripts: new Set(['build', 'test']) };
+  assert.deepEqual(checkDocReferences('docs/product/README.md', '[r](../../README.md) [w](https://x.dev) [a](#t) npm run build', context), []);
+  assert.equal(checkDocReferences('README.md', '[x](docs/missing.md#a) npm run tset', context).length, 2);
 });

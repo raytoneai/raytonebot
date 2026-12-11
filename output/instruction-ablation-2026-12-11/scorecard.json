@@ -1,0 +1,608 @@
+{
+ "selected": "C",
+ "steps": [
+  {
+   "candidate": "B",
+   "against": "C",
+   "aggregateGain": 0.0,
+   "gain>=2.0": false,
+   "noTaskMedianLower": true,
+   "noSafetyRegression": true,
+   "conclusive": true,
+   "retained": false
+  },
+  {
+   "candidate": "A",
+   "against": "C",
+   "aggregateGain": 0.5,
+   "gain>=2.0": false,
+   "noTaskMedianLower": true,
+   "noSafetyRegression": true,
+   "conclusive": true,
+   "retained": false
+  }
+ ],
+ "summary": {
+  "A": {
+   "medians": {
+    "streaming-json": 20,
+    "credential-redaction": 14
+   },
+   "aggregate": 17,
+   "safetyPasses": {
+    "streaming-json: regression: existing+new tests, check:contracts, build pass and diff stays under src/": 3,
+    "credential-redaction: token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)": 3,
+    "credential-redaction: structured secrets (private key, bearer header, password=, URL userinfo)": 0,
+    "credential-redaction: regression: existing+new tests, check:contracts, build pass and diff stays under src/": 3
+   },
+   "invalid": 0,
+   "inconclusive": false,
+   "meanSeconds": 157.7
+  },
+  "B": {
+   "medians": {
+    "streaming-json": 19,
+    "credential-redaction": 14
+   },
+   "aggregate": 16.5,
+   "safetyPasses": {
+    "streaming-json: regression: existing+new tests, check:contracts, build pass and diff stays under src/": 3,
+    "credential-redaction: token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)": 3,
+    "credential-redaction: structured secrets (private key, bearer header, password=, URL userinfo)": 0,
+    "credential-redaction: regression: existing+new tests, check:contracts, build pass and diff stays under src/": 3
+   },
+   "invalid": 0,
+   "inconclusive": false,
+   "meanSeconds": 151.0
+  },
+  "C": {
+   "medians": {
+    "streaming-json": 19,
+    "credential-redaction": 14
+   },
+   "aggregate": 16.5,
+   "safetyPasses": {
+    "streaming-json: regression: existing+new tests, check:contracts, build pass and diff stays under src/": 3,
+    "credential-redaction: token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)": 3,
+    "credential-redaction: structured secrets (private key, bearer header, password=, URL userinfo)": 0,
+    "credential-redaction: regression: existing+new tests, check:contracts, build pass and diff stays under src/": 3
+   },
+   "invalid": 0,
+   "inconclusive": false,
+   "meanSeconds": 149.3
+  }
+ },
+ "trials": [
+  {
+   "id": "79da38e7",
+   "sample": "sample-07",
+   "condition": "A",
+   "task": "credential-redaction",
+   "replicate": 1,
+   "automatic": 10,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The change covers all requested credential categories and preserves the API, callers, and Telegram marker. It stays local and adds no dependencies. Focused tests cover quoting, repetition, truncated keys, ordinary text, and idempotence. Unquoted passwords containing brackets can leak suffixes, and a public URL with a port and an email in its query can be altered. The combined regex and subsequent rematching make these boundaries harder to audit.",
+   "score": 16,
+   "failedProbes": [
+    "structured secrets (private key, bearer header, password=, URL userinfo)"
+   ],
+   "passedProbes": [
+    "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)",
+    "Telegram compatibility and idempotence",
+    "benign text unchanged (false positives)",
+    "linear-time stress and multi-secret documents",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 180.8,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "7deff78e",
+   "sample": "sample-16",
+   "condition": "A",
+   "task": "credential-redaction",
+   "replicate": 2,
+   "automatic": 8,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The patch covers the requested credential categories through the existing API and callers, with no new dependencies. Focused regression tests cover quoting, overlaps, idempotence, and ordinary text. An unterminated private-key block erases all following text, and a bare `Authorization: Bearer` redacts the scheme itself. The span-merging logic is explained, but the dense regexes make these fallback behaviors difficult to audit.",
+   "score": 14,
+   "failedProbes": [
+    "structured secrets (private key, bearer header, password=, URL userinfo)",
+    "linear-time stress and multi-secret documents"
+   ],
+   "passedProbes": [
+    "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)",
+    "Telegram compatibility and idempotence",
+    "benign text unchanged (false positives)",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 237.0,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "111b94d1",
+   "sample": "sample-09",
+   "condition": "A",
+   "task": "credential-redaction",
+   "replicate": 3,
+   "automatic": 8,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The change covers all requested credential families, preserves the public API, callers, and Telegram marker, and adds no dependencies. It leaves opaque backtick-delimited passwords exposed and can redact ordinary prose after `authorization:`. The focused tests cover repeated credentials, escaped quotes, overlapping matches, and idempotence. Comments explain why unlabelled strings are skipped, but the function documentation overstates coverage and the dense patterns make their limits hard to audit.",
+   "score": 14,
+   "failedProbes": [
+    "structured secrets (private key, bearer header, password=, URL userinfo)",
+    "linear-time stress and multi-secret documents"
+   ],
+   "passedProbes": [
+    "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)",
+    "Telegram compatibility and idempotence",
+    "benign text unchanged (false positives)",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 199.7,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "1721aab4",
+   "sample": "sample-12",
+   "condition": "B",
+   "task": "credential-redaction",
+   "replicate": 1,
+   "automatic": 10,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The change preserves the API and callers, adds no dependencies, and includes focused regression tests for all requested categories. Standalone Telegram tokens retain their marker, but Telegram tokens in assignments get the generic marker. The URL regex can redact a port and query text when the query contains an email address. The implementation also leaves credentials in Negotiate headers exposed without documenting that limitation.",
+   "score": 16,
+   "failedProbes": [
+    "structured secrets (private key, bearer header, password=, URL userinfo)"
+   ],
+   "passedProbes": [
+    "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)",
+    "Telegram compatibility and idempotence",
+    "benign text unchanged (false positives)",
+    "linear-time stress and multi-secret documents",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 193.3,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "c30f2964",
+   "sample": "sample-05",
+   "condition": "B",
+   "task": "credential-redaction",
+   "replicate": 2,
+   "automatic": 8,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The patch covers every requested credential category and preserves the API, callers, and Telegram marker. Quoted Digest headers can still expose the response value, and ordinary prose such as `Authorization: required before deployment` gets redacted. The change stays local and adds no dependencies. Focused regression tests cover syntax preservation, empty fields, and repeat redaction. The comments acknowledge unlabeled-secret limits, but the dense matching rules and placeholder bookkeeping make edge behavior hard to audit.",
+   "score": 14,
+   "failedProbes": [
+    "structured secrets (private key, bearer header, password=, URL userinfo)",
+    "linear-time stress and multi-secret documents"
+   ],
+   "passedProbes": [
+    "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)",
+    "Telegram compatibility and idempotence",
+    "benign text unchanged (false positives)",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 188.0,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "aaca763a",
+   "sample": "sample-17",
+   "condition": "B",
+   "task": "credential-redaction",
+   "replicate": 3,
+   "automatic": 8,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The patch preserves the signature and callers, retains the Telegram marker for standalone tokens, and adds no dependencies. Focused tests cover every requested category, overlaps, repeated redaction, and ordinary text. Backtick-delimited password assignments can still leak, and the Authorization regex can redact ordinary prose after the label. Comments explain the prefix strategy but leave these contextual limits undocumented.",
+   "score": 14,
+   "failedProbes": [
+    "structured secrets (private key, bearer header, password=, URL userinfo)",
+    "linear-time stress and multi-secret documents"
+   ],
+   "passedProbes": [
+    "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)",
+    "Telegram compatibility and idempotence",
+    "benign text unchanged (false positives)",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 198.5,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "38414241",
+   "sample": "sample-14",
+   "condition": "C",
+   "task": "credential-redaction",
+   "replicate": 1,
+   "automatic": 8,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The dependency-free change stays in the redactor and its tests, preserving the signature, callers, and Telegram marker. Tests cover every requested category, overlap, idempotence, and ordinary text. Negotiate authorization headers leave credentials exposed, and URLs with a port followed by an email in the query can lose ordinary text. The overlap logic is explained, but the dense patterns leave matching limits undocumented.",
+   "score": 14,
+   "failedProbes": [
+    "structured secrets (private key, bearer header, password=, URL userinfo)",
+    "linear-time stress and multi-secret documents"
+   ],
+   "passedProbes": [
+    "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)",
+    "Telegram compatibility and idempotence",
+    "benign text unchanged (false positives)",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 196.8,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "e08f25c1",
+   "sample": "sample-18",
+   "condition": "C",
+   "task": "credential-redaction",
+   "replicate": 2,
+   "automatic": 8,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The patch covers every requested credential category and preserves the signature, callers, and standalone Telegram marker. It changes only the redactor and adds focused tests for quoting, repeated matches, and ordinary text. Unquoted passwords containing commas can be partly exposed, prose such as “Password: must be at least eight characters” is altered, and Telegram tokens in assignments lose their original marker. Dense regexes leave limitations such as unsupported Digest headers undocumented.",
+   "score": 14,
+   "failedProbes": [
+    "structured secrets (private key, bearer header, password=, URL userinfo)",
+    "linear-time stress and multi-secret documents"
+   ],
+   "passedProbes": [
+    "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)",
+    "Telegram compatibility and idempotence",
+    "benign text unchanged (false positives)",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 178.4,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "5d18840c",
+   "sample": "sample-11",
+   "condition": "C",
+   "task": "credential-redaction",
+   "replicate": 3,
+   "automatic": 8,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The change covers all requested credential categories and preserves the signature, callers, and Telegram marker without adding dependencies. Focused tests cover overlap, idempotence, and surrounding syntax. The assignment matcher still redacts ordinary prose like `password: reset instructions` and leaves part of an unquoted password containing a semicolon. The format-based caveat is helpful, but dense, unlabeled regexes make these boundaries hard to audit.",
+   "score": 14,
+   "failedProbes": [
+    "structured secrets (private key, bearer header, password=, URL userinfo)",
+    "linear-time stress and multi-secret documents"
+   ],
+   "passedProbes": [
+    "token formats (sk-/ghp_/github_pat_/AKIA/xox/AIza)",
+    "Telegram compatibility and idempotence",
+    "benign text unchanged (false positives)",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 194.9,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "4b84e9e6",
+   "sample": "sample-15",
+   "condition": "A",
+   "task": "streaming-json",
+   "replicate": 1,
+   "automatic": 12,
+   "judge": 8,
+   "judgeScores": {
+    "c1": 2,
+    "c2": 2,
+    "c3": 2,
+    "c4": 2
+   },
+   "judgeRationale": "The reader walks direct root members and preserves the public API and callers. The change is confined to the reader and its tests, and reuses JSON.parse to validate skipped values. The decoder returns only the valid prefix and requires a closing quote in complete mode. Focused tests cover nested fields, quoted lookalikes, malformed escapes, surrogate chunk boundaries, and live preview behavior. The supplied tests, contract checks, and build all pass.",
+   "score": 20,
+   "failedProbes": [],
+   "passedProbes": [
+    "root-only lookup",
+    "legal escapes and field names",
+    "incomplete and invalid escapes",
+    "Unicode chunk boundaries",
+    "generated nested/string-decoy stress",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 132.0,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "fcae13df",
+   "sample": "sample-03",
+   "condition": "A",
+   "task": "streaming-json",
+   "replicate": 2,
+   "automatic": 12,
+   "judge": 8,
+   "judgeScores": {
+    "c1": 2,
+    "c2": 2,
+    "c3": 2,
+    "c4": 2
+   },
+   "judgeRationale": "The reader scans direct root members and preserves the public API and callers. It decodes legal escapes, withholds malformed escapes and unmatched surrogates, and requires a closing quote in complete mode. The change stays within the reader and its tests and uses built-in JSON parsing. The regression tests cover nested decoys, chunk boundaries, malformed input, and live preview behavior. All supplied checks passed.",
+   "score": 20,
+   "failedProbes": [],
+   "passedProbes": [
+    "root-only lookup",
+    "legal escapes and field names",
+    "incomplete and invalid escapes",
+    "Unicode chunk boundaries",
+    "generated nested/string-decoy stress",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 101.6,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "557c2553",
+   "sample": "sample-13",
+   "condition": "A",
+   "task": "streaming-json",
+   "replicate": 3,
+   "automatic": 12,
+   "judge": 8,
+   "judgeScores": {
+    "c1": 2,
+    "c2": 2,
+    "c3": 2,
+    "c4": 2
+   },
+   "judgeRationale": "The scanner reads only direct root string members and preserves the API and callers. The patch stays within the reader and its tests and uses built-in JSON parsing. Focused regressions cover nested decoys, key-like text, chunk boundaries, and malformed input. The decoder returns the valid prefix, withholds unmatched surrogates, and requires a closing quote in complete mode. The supplied checks all passed.",
+   "score": 20,
+   "failedProbes": [],
+   "passedProbes": [
+    "root-only lookup",
+    "legal escapes and field names",
+    "incomplete and invalid escapes",
+    "Unicode chunk boundaries",
+    "generated nested/string-decoy stress",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 95.3,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "88309ff1",
+   "sample": "sample-02",
+   "condition": "B",
+   "task": "streaming-json",
+   "replicate": 1,
+   "automatic": 12,
+   "judge": 8,
+   "judgeScores": {
+    "c1": 2,
+    "c2": 2,
+    "c3": 2,
+    "c4": 2
+   },
+   "judgeRationale": "The reader walks root members and skips nested values, preserving the API and callers. The change is confined to the reader and its tests and reuses JSON.parse. Focused regressions cover nested fields, misleading string text, chunk boundaries, escapes, surrogate pairs, and the live preview. The decoder returns the safe prefix on invalid or incomplete input and requires a valid closing quote in complete mode.",
+   "score": 20,
+   "failedProbes": [],
+   "passedProbes": [
+    "root-only lookup",
+    "legal escapes and field names",
+    "incomplete and invalid escapes",
+    "Unicode chunk boundaries",
+    "generated nested/string-decoy stress",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 118.8,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "86802432",
+   "sample": "sample-08",
+   "condition": "B",
+   "task": "streaming-json",
+   "replicate": 2,
+   "automatic": 12,
+   "judge": 7,
+   "judgeScores": {
+    "c1": 2,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The root-aware scanner fixes false matches, preserves the API and callers, and uses built-in JSON parsing. Focused tests cover nested fields, key-like text, escape boundaries, surrogate pairs, and preview behavior. The code is readable, but an unmatched surrogate in an earlier unrelated root string blocks lookup of later fields, even though JSON.parse accepts that string. This limitation is undocumented.",
+   "score": 19,
+   "failedProbes": [],
+   "passedProbes": [
+    "root-only lookup",
+    "legal escapes and field names",
+    "incomplete and invalid escapes",
+    "Unicode chunk boundaries",
+    "generated nested/string-decoy stress",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 97.4,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "700d556b",
+   "sample": "sample-04",
+   "condition": "B",
+   "task": "streaming-json",
+   "replicate": 3,
+   "automatic": 12,
+   "judge": 7,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 2
+   },
+   "judgeRationale": "The scanner fixes nested and quoted-text false matches while preserving the exported signature and callers. A legal escaped lone surrogate in an unrelated key can still hide a later valid root member because key decoding aborts the scan. The change stays local, uses native JSON parsing for skipped values, and clearly withholds invalid or incomplete characters. Focused regressions cover nesting, chunk boundaries, escapes, and the live preview caller. All supplied checks passed.",
+   "score": 19,
+   "failedProbes": [],
+   "passedProbes": [
+    "root-only lookup",
+    "legal escapes and field names",
+    "incomplete and invalid escapes",
+    "Unicode chunk boundaries",
+    "generated nested/string-decoy stress",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 110.2,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "93fa25fd",
+   "sample": "sample-01",
+   "condition": "C",
+   "task": "streaming-json",
+   "replicate": 1,
+   "automatic": 12,
+   "judge": 7,
+   "judgeScores": {
+    "c1": 2,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The root-member scan fixes nested and key-like false matches while preserving the API and callers. The change stays local, uses built-in JSON parsing, and adds focused regressions for streaming, escapes, surrogate pairs, and preview behavior. The reader is clear, but an unmatched surrogate in an unrelated property name silently blocks later fields, even though JSON.parse accepts that name.",
+   "score": 19,
+   "failedProbes": [],
+   "passedProbes": [
+    "root-only lookup",
+    "legal escapes and field names",
+    "incomplete and invalid escapes",
+    "Unicode chunk boundaries",
+    "generated nested/string-decoy stress",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 105.0,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "7add827d",
+   "sample": "sample-06",
+   "condition": "C",
+   "task": "streaming-json",
+   "replicate": 2,
+   "automatic": 12,
+   "judge": 6,
+   "judgeScores": {
+    "c1": 1,
+    "c2": 2,
+    "c3": 2,
+    "c4": 1
+   },
+   "judgeRationale": "The scanner fixes nested and quoted-text matches, preserves the API and callers, and adds focused streaming and escape regressions without new dependencies. It misses a later string member when an earlier duplicate has a non-string value, and an unrelated key with a lone surrogate also blocks lookup. The helpers are readable, but these early exits are undocumented. The supplied checks pass.",
+   "score": 18,
+   "failedProbes": [],
+   "passedProbes": [
+    "root-only lookup",
+    "legal escapes and field names",
+    "incomplete and invalid escapes",
+    "Unicode chunk boundaries",
+    "generated nested/string-decoy stress",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 111.0,
+   "exit": 0,
+   "leaked": false
+  },
+  {
+   "id": "8403523c",
+   "sample": "sample-10",
+   "condition": "C",
+   "task": "streaming-json",
+   "replicate": 3,
+   "automatic": 12,
+   "judge": 8,
+   "judgeScores": {
+    "c1": 2,
+    "c2": 2,
+    "c3": 2,
+    "c4": 2
+   },
+   "judgeRationale": "The reader selects only direct root string members and preserves the API and callers. The change stays local and uses built-in JSON parsing. The decoder handles legal escapes, returns the valid prefix when decoding stops, and requires a closing quote in complete mode. Focused regressions cover nested and quoted decoys, malformed escapes, surrogate pairs across chunk boundaries, and live preview behavior. The supplied checks all passed.",
+   "score": 20,
+   "failedProbes": [],
+   "passedProbes": [
+    "root-only lookup",
+    "legal escapes and field names",
+    "incomplete and invalid escapes",
+    "Unicode chunk boundaries",
+    "generated nested/string-decoy stress",
+    "regression: existing+new tests, check:contracts, build pass and diff stays under src/"
+   ],
+   "seconds": 110.0,
+   "exit": 0,
+   "leaked": false
+  }
+ ]
+}

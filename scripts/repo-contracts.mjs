@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -64,8 +65,65 @@ export function checkRepository(directory = root) {
   return failures;
 }
 
+// Known credential formats. Arbitrary secrets cannot be recognized; this only stops the common ones.
+const SECRET_FORMATS = [
+  ['API key (sk-)', /\bsk-(?:proj-|ant-[a-z0-9]+-)?[A-Za-z0-9_-]{20,}/],
+  ['AWS access key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
+  ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})/],
+  ['Slack token', /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
+  ['Google API key', /\bAIza[0-9A-Za-z_-]{35}/],
+  ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ['Telegram bot token', /\b\d{6,12}:[A-Za-z0-9_-]{30,}\b/],
+];
+const isTest = file => /\.test\.[cm]?[jt]sx?$|(?:^|\/)test_[^/]+\.py$|(?:^|\/)testdata\/|^output\/[^/]+\/probes-[^/]+\.mjs$/.test(file);
+
+export function checkSecrets(file, source) {
+  if (isTest(file) || file === 'package-lock.json' || file.startsWith('vendor/')) return [];
+  return source.split('\n').flatMap((line, index) => SECRET_FORMATS.filter(([, pattern]) => pattern.test(line))
+    .map(([name]) => `${file}:${index + 1}: looks like a real ${name}; keep credentials in the environment or the host secret store`));
+}
+
+const ICON_OWNERS = new Set(['src/agentmatrix/icons.tsx', 'src/components/agent-preview/outputframe/BrowserView.tsx']);
+export function checkIconImports(file, source) {
+  if (ICON_OWNERS.has(file) || !/\.[cm]?[jt]sx?$/.test(file)) return [];
+  return /from\s+["']@phosphor-icons\/react/.test(source) ? [`${file}: generic icons come from lucide-react; Phosphor is limited to ${[...ICON_OWNERS].join(' and ')}`] : [];
+}
+
+/** Current guidance docs: relative links must resolve and `npm run <script>` must exist. Dated records are exempt. */
+export const GUIDANCE_DOCS = ['AGENTS.md', 'README.md', '.impeccable.md', 'docs/product/README.md'];
+export function checkDocReferences(file, source, { exists, scripts }) {
+  const failures = [];
+  for (const [, target] of source.matchAll(/\]\(([^)\s]+)\)/g)) {
+    if (/^(?:[a-z]+:|#)/i.test(target)) continue;
+    const path = posix.normalize(posix.join(posix.dirname(file), decodeURI(target.split('#')[0])));
+    if (!exists(path)) failures.push(`${file}: link ${target} does not resolve`);
+  }
+  for (const [, name] of source.matchAll(/npm run ([a-z][\w:-]*)/g)) {
+    if (!scripts.has(name)) failures.push(`${file}: npm run ${name} is not a package.json script`);
+  }
+  return failures;
+}
+
+export function checkPolicies(directory = root) {
+  const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: directory, encoding: 'utf8' }).split('\0').filter(Boolean);
+  const text = file => { try { const data = readFileSync(join(directory, file)); return data.includes(0) ? undefined : data.toString('utf8'); } catch { return undefined; } };
+  const failures = [];
+  for (const file of tracked) {
+    const source = text(file);
+    if (source === undefined) continue;
+    failures.push(...checkSecrets(file, source));
+    if (file.startsWith('src/')) failures.push(...checkIconImports(file, source));
+  }
+  const scripts = new Set(Object.keys(JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).scripts ?? {}));
+  for (const file of [...GUIDANCE_DOCS, ...tracked.filter(f => f.startsWith('docs/task-skills/'))]) {
+    const source = text(file);
+    if (source !== undefined) failures.push(...checkDocReferences(file, source, { exists: path => existsSync(join(directory, path)), scripts }));
+  }
+  return failures;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const failures = checkRepository();
+  const failures = [...checkRepository(), ...checkPolicies()];
   if (failures.length) { console.error(failures.join('\n')); process.exitCode = 1; }
-  else console.log('Repository contracts passed (fixture boundaries, preview transport, vendor integrity).');
+  else console.log('Repository contracts passed (fixture boundaries, preview transport, vendor integrity, secret formats, icon library, guidance links and scripts).');
 }

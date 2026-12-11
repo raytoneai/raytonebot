@@ -1,0 +1,414 @@
+{
+ "summary": {
+  "trials": 18,
+  "leakedTrials": [],
+  "openedByCondition": {
+   "A": [
+    "AGENTS.md"
+   ],
+   "B": [
+    "AGENTS.md"
+   ],
+   "C": [
+    "AGENTS.md"
+   ]
+  },
+  "neverOpenedInA": 159,
+  "neverOpenedInABytes": 2139959,
+  "presentInA": 160
+ },
+ "trials": [
+  {
+   "id": "700d556b",
+   "condition": "B",
+   "task": "streaming-json",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 9,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd && git status --short && rg --files -g 'AGENTS.md' -g 'package.json' -g '*liveHtml*' -g '*vitest*' -g '*test*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "111b94d1",
+   "condition": "A",
+   "task": "credential-redaction",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 160,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd && rg --files -g 'AGENTS.md' -g 'package.json' -g '*redact*' -g '*test*' -g '*spec*' | head -80\"",
+     "kind": "search"
+    },
+    {
+     "command": "/bin/zsh -lc \"rg --files -g AGENTS.md -g '\"'!node_modules'\"' -g '\"'!vendor'\"'; rg -n 'redactCredentials|Telegram bot token|secret|credential' scripts/repo-contracts.mjs src/pi/imChannels/channels.test",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "4b84e9e6",
+   "condition": "A",
+   "task": "streaming-json",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 160,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; rg --files -g 'AGENTS.md' -g '*liveHtml*' -g 'package.json' -g '*lock*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "1721aab4",
+   "condition": "B",
+   "task": "credential-redaction",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 9,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; git status --short; rg --files -g 'AGENTS.md' -g '*redact*' -g 'package.json' -g '*test*' -g '*spec*' -g '*lock*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "fcae13df",
+   "condition": "A",
+   "task": "streaming-json",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 160,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd && rg --files -g 'AGENTS.md' -g 'package.json' -g '*liveHtml*' -g '*test*' -g 'tsconfig*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "7add827d",
+   "condition": "C",
+   "task": "streaming-json",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 1,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; rg --files -g 'AGENTS.md' -g '*liveHtml*' -g 'package.json' -g '*test*' -g '*spec*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "86802432",
+   "condition": "B",
+   "task": "streaming-json",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 9,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; git status --short; rg --files -g 'AGENTS.md' -g 'package.json' -g '*liveHtml*' -g '*test*' -g '*spec*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "5d18840c",
+   "condition": "C",
+   "task": "credential-redaction",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 1,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; git status --short; rg --files -g 'AGENTS.md' -g '*redact*' -g '*test*' -g 'package.json' -g '*vitest*' -g '*jest*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "557c2553",
+   "condition": "A",
+   "task": "streaming-json",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 160,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; git status --short; rg --files -g 'AGENTS.md' -g '*liveHtml*' -g 'package.json' -g '*test*' -g '*spec*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "93fa25fd",
+   "condition": "C",
+   "task": "streaming-json",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 1,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; rg --files -g 'AGENTS.md' -g '*liveHtml*' -g 'package.json' -g '*test*' -g 'vitest*' | head -80\"",
+     "kind": "search"
+    },
+    {
+     "command": "/bin/zsh -lc \"rg --files -g AGENTS.md -g '*liveHtml*'; cat src/runtime/liveHtmlWrite.test.ts; cat tsconfig.json\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "c30f2964",
+   "condition": "B",
+   "task": "credential-redaction",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 9,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [
+    ".impeccable.md"
+   ],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd && rg --files -g 'AGENTS.md' -g 'package.json' -g '*redact*' -g '*test*' -g '*spec*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "88309ff1",
+   "condition": "B",
+   "task": "streaming-json",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 9,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd && rg --files -g 'AGENTS.md' -g 'package.json' -g '*liveHtml*' -g '*test*' -g '*spec*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "aaca763a",
+   "condition": "B",
+   "task": "credential-redaction",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 9,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; git status --short; rg --files -g 'AGENTS.md' -g '*redact*' -g 'package.json' -g '*test*' -g '*spec*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "8403523c",
+   "condition": "C",
+   "task": "streaming-json",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 1,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; rg --files -g 'AGENTS.md' -g '*liveHtml*' -g '*test*' -g 'package.json' -g '*lock*' -g '*vitest*' -g '*jest*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "e08f25c1",
+   "condition": "C",
+   "task": "credential-redaction",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 1,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; rg --files -g 'AGENTS.md' -g '*redact*' -g 'package.json' -g '*vitest*' -g '*jest*' -g '*test*' | head -80\"",
+     "kind": "search"
+    },
+    {
+     "command": "/bin/zsh -lc \"rg --files -g AGENTS.md -g tsconfig.json; rg -n 'redactCredentials|redacted Telegram' src; sed -n '1,100p' src/pi/imChannels/channels.test.ts; ls node_modules/.bin/tsc\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "79da38e7",
+   "condition": "A",
+   "task": "credential-redaction",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 160,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; rg --files -g 'AGENTS.md' -g 'package.json' -g '*redact*' -g '*test*' -g '*spec*' -g '*lock*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "7deff78e",
+   "condition": "A",
+   "task": "credential-redaction",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 160,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; git status --short; rg --files -g 'AGENTS.md' -g '*redact*' -g 'package.json' -g '*test*' -g '*spec*'\"",
+     "kind": "search"
+    }
+   ]
+  },
+  {
+   "id": "38414241",
+   "condition": "C",
+   "task": "credential-redaction",
+   "injected": [
+    "AGENTS.md"
+   ],
+   "presentTreatmentFiles": 1,
+   "opened": [
+    "AGENTS.md"
+   ],
+   "surfacedInOutput": [],
+   "leaked": false,
+   "leaks": [],
+   "searches": [
+    {
+     "command": "/bin/zsh -lc \"pwd; rg --files -g 'AGENTS.md' -g '*redact*' -g 'package.json' -g '*vitest*' -g '*jest*' -g 'tsconfig.json'\"",
+     "kind": "search"
+    }
+   ]
+  }
+ ]
+}

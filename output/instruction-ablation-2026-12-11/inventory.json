@@ -1,0 +1,1819 @@
+{
+ "files": [
+  {
+   "path": ".impeccable.md",
+   "bytes": 2868,
+   "sha256": "3e0abb050e65c1bfbc55b5eec4953aa68be87921c776fab6b25603682bb47da7",
+   "kind": "design-instruction",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "mixed: see claims.json"
+  },
+  {
+   "path": "AGENTS.md",
+   "bytes": 636,
+   "sha256": "10b4d774636fbc07b0d251c02c344b829ead1f6d89930c6e4dd45c448b782f97",
+   "kind": "root-instruction",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "mixed: see claims.json"
+  },
+  {
+   "path": "README.md",
+   "bytes": 7045,
+   "sha256": "d222a2475710dba1cf42969daa61ed93e538e1c3f1929236fb345fab705645b0",
+   "kind": "readme",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "mixed: see claims.json; human entry point"
+  },
+  {
+   "path": "THIRD_PARTY_NOTICES.md",
+   "bytes": 3256,
+   "sha256": "25f7663b83ea877178c2b572e8c6af8f84bb68882e9b79f95c6aba7d33e6e4bd",
+   "kind": "legal-attribution",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "constant: required attribution"
+  },
+  {
+   "path": "docs/agentmatrix-deployment.md",
+   "bytes": 15059,
+   "sha256": "7b18810ae2457f410b2655864c408dd20be0e666b992f23c164b4d529c9c77ae",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/agentmatrix-hosting-minimal-requirements-2026-10-19.md",
+   "bytes": 24430,
+   "sha256": "559104075b0daca5659e78d496bad1151f9f85d9c45a2d73f4eff2be8d20da75",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/agentmatrix-platform-research-2026-10-19.md",
+   "bytes": 28184,
+   "sha256": "f12efff25039fdfe25e1b2646cd2925fe013fbb75580e39f5343d12ed1ee76cb",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/agentsphere-deployment.md",
+   "bytes": 5864,
+   "sha256": "46acdbd6d45dff8b58a61f3da3a1f18acc5ec94ec37e1dce4c5a821d97641d13",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/browser-use-options-research-2026-10-17.md",
+   "bytes": 16307,
+   "sha256": "eaafe6a59f527c342c6e7526cee70897628527bb69892f26be2954e9c0ccaef2",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/claude-widget-design-review-2026-11-02.md",
+   "bytes": 11738,
+   "sha256": "4ca590c0447518b7ad3068582b078a82eb1a4d802f9b95b7dec49370d70940fa",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/competitive-reassessment-2026-10-29.md",
+   "bytes": 31043,
+   "sha256": "9fb4b171527cd4880d3407b8046ccfcdf3a6259e9ee4ccf6aedd8b5787898c75",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/ds-bot-comparison-2026-10-26.md",
+   "bytes": 12883,
+   "sha256": "b5f8b56367548393101b87b86940d739d8cde2e6f1b93ed5b85dfc19b21e9e3f",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/ds-bot-source-research-2026-10-26.md",
+   "bytes": 13021,
+   "sha256": "9ff82f909fab6ab009d6d9741329e984b1dc71b1ad15fde20a1b0acbee152129",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/dsh-integration-assessment-2026-10-19.md",
+   "bytes": 25035,
+   "sha256": "c693a01035eaa0e93ab731d6333ea8c9842e1f8d29ccdabc2a5f0a98c61ed9c6",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/feasibility.md",
+   "bytes": 9335,
+   "sha256": "9aa64e91a5200c55dc5bd90be0b8b4baf4bae23e3d577d21118dcff6d5981913",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/greencloud-deployment.md",
+   "bytes": 25008,
+   "sha256": "cf9b739c71d2616fef0915bae964cef78635390f7db03a79bebfc01ff00d55da",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": true,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/grokbot-secure-form-2026-10-25.md",
+   "bytes": 5260,
+   "sha256": "98dd6d1989175de3429dd1abcc36bd78a0c4dda7d0b1da8c82ed3e91411f99f7",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/grokbot-vault-primary-sources-2026-10-24.md",
+   "bytes": 5976,
+   "sha256": "1e91bede976cd8b372fa9e4ed60ae71c4d6445a9dbb6bc1902ae6b6c9b33ad84",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/harness-icons.md",
+   "bytes": 3671,
+   "sha256": "4fe53c67843ebde0f0cdb7c295ea9a7ccfd957ef3945ff30337abc913405d626",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": true,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/headless-browser-research.md",
+   "bytes": 20026,
+   "sha256": "abfff68b0068369fc60e1697508ba6f6793d48682e8222bc0509c64c351a7b6a",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": true,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/jev-codex-efficiency-verification.md",
+   "bytes": 9109,
+   "sha256": "fcd98bf6b35c193de2257c864437754397837451c56542e2d6455d8ba9b60d29",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/jev-codex-evidence-selection-audit.md",
+   "bytes": 7837,
+   "sha256": "eb042b21df8ffa39ae6bf8b858fe4c8cd227fa9c4741f4e8791bf8ce25aae02c",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/jev-harness-usecase-examples.md",
+   "bytes": 6105,
+   "sha256": "e9eb154e6059b8f535c76b444595140f04dd8a2b95da44f545589a90e55c4f19",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/jev-harness-usecases-research.md",
+   "bytes": 10300,
+   "sha256": "4519052453734334aa69ed819c8de6a97199eb0e61f6a0bd9aed138606cba79c",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/lcu-browser-use-comparison-2026-10-25.md",
+   "bytes": 21975,
+   "sha256": "9c669ace6e82d28f96f38983c67442fe4ff9c7cc9d81ec7e8e0f839ab9a3e491",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/local-agent-toolkit-assessment.md",
+   "bytes": 15558,
+   "sha256": "450fb7b56114c2cf5737a9cc85a2def2b2049b1c9342cb4ba59a3d9fad960e5c",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/local-tools-office-research.md",
+   "bytes": 16442,
+   "sha256": "7eeac7f80b1b7d9aa2f5e5219ec85ac0efb64f0dbd7a0cec05265075c62c65de",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/multi-agent-collaboration-research.md",
+   "bytes": 66560,
+   "sha256": "45bd7fb3b89542b8f117e00739d23b3c5bdac986df22c1e752711816c4409cde",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": true,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/mygo-frontend-feasibility-2026-10-27.md",
+   "bytes": 16518,
+   "sha256": "450b8c25d7338c1201e99e5394477ab41de2b167dc22332506ae8395efc6bc45",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/nightly-openbot-assessment.md",
+   "bytes": 4903,
+   "sha256": "4d12efed78d7e737265bbd2abd7b6433223e4d66ba16ac0acad76e9f42d69f71",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/openagentcore-assessment.md",
+   "bytes": 17065,
+   "sha256": "18302a2dafe08a75d2ecd5e8ce36206604f32581beb097751a71ba78eb06b38a",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/openduet-source-research-2026-11-01.md",
+   "bytes": 19467,
+   "sha256": "a8053f237ecde08f5600b9b19877a4a6af91ea3f735d3e178ab1ea1ae80a329a",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": true,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/openmausbot-source-research-2026-11-01.md",
+   "bytes": 17704,
+   "sha256": "8b828a441584f5cdf8e8885210ca563c48653bcefc042d4d5b985b638d267371",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/optimization-priorities-2026-11-01.md",
+   "bytes": 15290,
+   "sha256": "490a8b9c27d65312e8c48aad60d3bd09b0a385220a71dac98aa14a5bb3360318",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/product/01-product-brief.md",
+   "bytes": 4870,
+   "sha256": "0a91a6147f461a9afec68d6d881fa0dd544efc88e26d6733f9d8d3a5062d6c0e",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/02-architecture.md",
+   "bytes": 101906,
+   "sha256": "80e8ba15d3ecfdf6498527ed9267df74d481d3becddb269b6424a52a14fe84f0",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/03-roadmap.md",
+   "bytes": 277566,
+   "sha256": "72675f577d3875a008a06e04316c6e338701983b50cbd161ddfa7ea44d197344",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": true,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/04-dependency-exit.md",
+   "bytes": 6356,
+   "sha256": "b03a8e69d3e9c52d6db777559b4994c6bf27e829b32c18b4bc0fec0fe6f4f963",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/06-deployment-runbook.md",
+   "bytes": 24394,
+   "sha256": "81c8e36acac786cd7e8ce8fcae53ac2abd085e611ad133ed045f212149edbe8e",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/07-decisions.md",
+   "bytes": 111468,
+   "sha256": "b445be9841fda45adf399bc4afa9776bf6424b4c5a7cd906c8aa7101cdbf53b2",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/08-acceptance.md",
+   "bytes": 316633,
+   "sha256": "f4f20bd41a43b52656b297c0e7a74dd39d2dbe2add1af78e12c65954bab3746d",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/09-lessons.md",
+   "bytes": 93721,
+   "sha256": "563a05fd039fd3a46d9319096a743a128854671c7e9c27abe6e83b5e86aef87d",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/10-agents-and-permissions.md",
+   "bytes": 27796,
+   "sha256": "f89fa27291c079857821d723879e9e922153de2107558e7bdbc6d41ccc7fcc6c",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": true,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/11-parity.md",
+   "bytes": 46542,
+   "sha256": "487d200465752e3b8ba7089f381cf78370825d655593a34b650dbf1cdc9702f8",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/12-provider-credentials-proposal.md",
+   "bytes": 8767,
+   "sha256": "a0e299168d544184dcbbfd78bdfc2b7429d35634564f46b03bd7841bd6be74cb",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/13-observer.md",
+   "bytes": 27161,
+   "sha256": "f6fe44bf06764b01481499c24cea5171eb5e461f8c76d136a75667978a147bab",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": true,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/14-control-plane-inventory.md",
+   "bytes": 25695,
+   "sha256": "3394487139c7fce22ba0e136509f6da772a371ac71a71fa3e1464312730b4779",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/product/README.md",
+   "bytes": 4224,
+   "sha256": "682a701765ba8da637c4197096ad1a27b00976744c34a1a57d5755ecb59805a2",
+   "kind": "product-spec",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": true,
+   "verdict": "judgment/context with embedded restatements (routes, defaults, file names); not a prospective rule set"
+  },
+  {
+   "path": "docs/rakazo-primary-sources-2026-10-27.md",
+   "bytes": 13196,
+   "sha256": "ad672d652eb0fb24be9f0379d554b000743c8f71c98b81d77c8c898f3257f001",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/rakazo-product-ux-review-2026-10-27.md",
+   "bytes": 11469,
+   "sha256": "e09a0abbe2e29a49f88287a30337e2dcc8fc70fc55decabfe71cb51fff12179b",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/repository-review-2026-10-17.md",
+   "bytes": 25731,
+   "sha256": "93142be9bb730c00d8fc2f7da798c91abd75fc8cc25b5461db1e34894e0f0439",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/review-evidence/2026-10-17/README.md",
+   "bytes": 2255,
+   "sha256": "ee1eecd15c17e5d0953d14ad45de2fa2a98e8039c4ce33c2999de8659b932cdd",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "docs/review-evidence/2026-10-18-batch-1/README.md",
+   "bytes": 3551,
+   "sha256": "a49b6814d03d191f62b15d1040783459d178dbdb8ac70fe95e8e2f2a86393dfe",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "docs/review-evidence/2026-10-18-batch-2/README.md",
+   "bytes": 3511,
+   "sha256": "2943449fd13b4ea3788bfd946523c8df71f3dae4dc9b7baa12657d52aeb3c52a",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "docs/review-evidence/2026-10-18-review-followup/README.md",
+   "bytes": 3063,
+   "sha256": "0c80eef95ea2ed6a6fbfaae7413864e6fda1d36f8c78761c450149970568aa6f",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "docs/review-evidence/2026-10-19-dsh/README.md",
+   "bytes": 3742,
+   "sha256": "8d3c3394c30c81eafa27e4381e26a484213b8e883d19395c6225f35a22b0ba93",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "docs/review-evidence/2026-10-27-review/README.md",
+   "bytes": 6796,
+   "sha256": "7a73183d274e46c9908a27a1051bbe5055d0da63b5f6693ad2b243d41610e111",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "docs/routine-optimization-2026-11-01.md",
+   "bytes": 3909,
+   "sha256": "7f6c93eb2c9a2123b938329e6fd932aca9f20c719655cdc90082a815e2695e66",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/sandbox-optimization-assessment.md",
+   "bytes": 16284,
+   "sha256": "c79f1396e8bfceff6a90b062f40e1e23881c693fe8b1b5e43ebfe7f08e6786a7",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/task-skills/README.md",
+   "bytes": 5638,
+   "sha256": "3e0da1adab29444c165eeb0a21c43b4f63fa10896cc8c100b8a968ab289e41c1",
+   "kind": "product-skill-template",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "mixed: see claims.json; Bot-runtime text, not coding-agent guidance"
+  },
+  {
+   "path": "docs/task-skills/incremental-report-update.md",
+   "bytes": 1763,
+   "sha256": "78bb53a1752cab6c1a650dd8000d3235365be0d11dbe45cea914358666507b8c",
+   "kind": "product-skill-template",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "mixed: see claims.json; Bot-runtime text, not coding-agent guidance"
+  },
+  {
+   "path": "docs/task-skills/memory-audit.md",
+   "bytes": 1314,
+   "sha256": "f5d5b2f5e6606851bb6f92b624d778f24133c8419bb600885e929c76ea4dddb2",
+   "kind": "product-skill-template",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "mixed: see claims.json; Bot-runtime text, not coding-agent guidance"
+  },
+  {
+   "path": "docs/task-skills/project-handoff.md",
+   "bytes": 1820,
+   "sha256": "a8e846edf7634b526efec46a08dc77754f6919dadd53849be3dd00a84d24c061",
+   "kind": "product-skill-template",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "mixed: see claims.json; Bot-runtime text, not coding-agent guidance"
+  },
+  {
+   "path": "docs/task-skills/source-backed-research-report.md",
+   "bytes": 1678,
+   "sha256": "469d2ce32e8eb7e94dcd1ff72824d7b4501c1b6664ca50642a81db2f685aab84",
+   "kind": "product-skill-template",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "mixed: see claims.json; Bot-runtime text, not coding-agent guidance"
+  },
+  {
+   "path": "docs/ui-ux-unslop-review-2026-11-01.md",
+   "bytes": 14847,
+   "sha256": "cfe5ba2c14b26663bbbd97b9fdffe1b6a5459122caf58c9e74c2ec350cae9d6e",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/vault-feasibility-2026-10-24.md",
+   "bytes": 16019,
+   "sha256": "799f59ba50721a6a7978e3d6c88cf87a26f21a28794522a46b0298a080a75258",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/vault-secure-input-proposal-2026-10-25.md",
+   "bytes": 8422,
+   "sha256": "49a33aa7600b425f229e2d1d82c73d1afe7bc4d41d2bf16dc4189b83d5a6af40",
+   "kind": "research-history",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "docs/vps-computer-use.md",
+   "bytes": 4084,
+   "sha256": "42db80f21f878204c164a2864acbbf742d8fa67834e8e6eb7578198d0c3a2636",
+   "kind": "research-history",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": true,
+   "verdict": "historical research; docs/product/README.md says it is not an active requirement"
+  },
+  {
+   "path": "issue.md",
+   "bytes": 30607,
+   "sha256": "60d898d89f92121a44288dd182a7ce69f69309c3348efc4e5c7ae1a599ca4775",
+   "kind": "issue-tracker",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical task notes"
+  },
+  {
+   "path": "output/approval-direct-2026-10-31/README.md",
+   "bytes": 2576,
+   "sha256": "13a71bbb4850198b1f6ab1a94860c32446f3be1dbb87aac1778e5faa8032d95a",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/approval-errors-2026-10-30/README.md",
+   "bytes": 2642,
+   "sha256": "e8ac00c9cb22d9f940a187d7c740ad40dc0402bcc19f9e8b58a8d4be5511a3bc",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/approval-flow-2026-10-30/README.md",
+   "bytes": 3472,
+   "sha256": "b8e1bb6d6f237f76ef503365f1f76845989236b82f4f4a3c98d6784ca6d3eaa6",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/architecture-independent-review-2026-11-01/README.md",
+   "bytes": 4006,
+   "sha256": "3a2b32c32395b671937a335de7aae2b016ecdbc3fe398fc37ba25cd0e087e007",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/architecture-review-fixes-2026-11-01/README.md",
+   "bytes": 8439,
+   "sha256": "c4e73b37ad846f50f026bb7ee1a1554c6dca890576025cf1e38d2ce3c81ea515",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/artifact-search-fix-2026-10-28/README.md",
+   "bytes": 1281,
+   "sha256": "caf9a11948f333ccf86f899fa0f8d635425be12206e78d216fe253c7a07b2c41",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/avatar-3d-2026-11-03/README.md",
+   "bytes": 3820,
+   "sha256": "4af6b52c9166f182a059dbc9508b45c43e7a0294337c4ec3e76ef821c3eb8bd9",
+   "kind": "evidence-record",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/avatar-accessories-2026-11-03/README.md",
+   "bytes": 2199,
+   "sha256": "a10c3252237e7d5577f6458477c2d9f8821b3bf964d8b74e9e0e7dfb1e7cce27",
+   "kind": "evidence-record",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/avatar-options-2026-11-03/README.md",
+   "bytes": 2230,
+   "sha256": "944aadd4d0afd8a9532eec28f9dddd365fcbfb9ceb2c2b9804f0f8c8fe08d699",
+   "kind": "evidence-record",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/avatar-theme-2026-11-07/README.md",
+   "bytes": 1701,
+   "sha256": "26707612c8813f574cb5aa242eaaa10e1831f1283327d0391f91ad3257792348",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/avatar-theme-2026-11-07/deployment.md",
+   "bytes": 2510,
+   "sha256": "a447e92d643edef5b0c15c8d42cb98b8d6eb3a0b5b34ef4d671178c1e13aba59",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/bot-enhancements-2026-10-26/README.md",
+   "bytes": 4469,
+   "sha256": "4fdc30464f6c6a091df56b08a66fa23851e801bb12daf767780936a35c7df9ec",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/browser-login-social-2026-10-25/README.md",
+   "bytes": 2360,
+   "sha256": "fdb5faaada417cb203a35cc345ae61b656998eeed00e60be3029bed41dd631cb",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/browser-stability-2026-10-31/README.md",
+   "bytes": 4562,
+   "sha256": "aaede102136e7f63ff390f4eb8b2bd17dec342e02cf844347931c69f6d2b54f5",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/browser-vision-frames-2026-10-25/README.md",
+   "bytes": 3991,
+   "sha256": "189ed77fd3a708fbd033a23c42f4079d2c442ffa301d2941e226269d6ecbe727",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/chat-simplify-2026-10-28/README.md",
+   "bytes": 1123,
+   "sha256": "44dff05c2a570eb66ac2eaacdc7afc7f2f3295bb678fd771fa270ecc449ec95e",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/design-optimizations-2026-11-02/README.md",
+   "bytes": 6206,
+   "sha256": "e8243644b41b19e2fbec846b0a1fb7b1f3619dc85fa7cdcd72d589fd6da7a143",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/documentation-audit-2026-11-01/README.md",
+   "bytes": 6347,
+   "sha256": "600e9f55d77331faee3282a88cfc4b6d3142f34eac887d253ce816221cfcbf02",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/dsh-review-fixes-2026-11-02/README.md",
+   "bytes": 6891,
+   "sha256": "1a4fbf41c314666f57975cb6a108ded69d869ed9244f62b03306556c71048272",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/first-batch-2026-10-22/README.md",
+   "bytes": 1567,
+   "sha256": "62b652d67482fae4bab00c318260b7a6f56440950d42c185d4b56178f098841d",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/first-batch-optimizations-2026-11-01/README.md",
+   "bytes": 7297,
+   "sha256": "87594452a77af58843cab598b3f46f9987131930e65d29bb74e20891053b83a6",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/first-batch-optimizations-2026-11-01/model-reports/baseline-1.md",
+   "bytes": 1476,
+   "sha256": "9b7123901a933268c84cb7f307e26c645323f56fa6bab3b6963810c6435dd2f4",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/first-batch-optimizations-2026-11-01/model-reports/baseline-2.md",
+   "bytes": 2606,
+   "sha256": "2dbd149811751d3ee4022ef61137a890e1b81daebe85cef6bfa7406ff2ef1784",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/first-batch-optimizations-2026-11-01/model-reports/skill-1.md",
+   "bytes": 1820,
+   "sha256": "069b3f78c19b1fec83f53f6947e53474970d9e47b449b61a8819fc8873f14272",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/first-batch-optimizations-2026-11-01/model-reports/skill-2.md",
+   "bytes": 2606,
+   "sha256": "1e8b81ef66589f35c2e397240e4598c086d98473d16d6761677c98a6465e4065",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/first-batch-optimizations-2026-11-01/model-reports/skill-before-refinement-1.md",
+   "bytes": 5015,
+   "sha256": "9e14d2afe2874ed942b6aaa7cf8da9f3082986cda7c8d9fbaa8eb3d1ef62a1ac",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/first-batch-optimizations-2026-11-01/model-reports/skill-before-refinement-2.md",
+   "bytes": 9330,
+   "sha256": "3699e712562111236799685371c855c36246cf60471d87f10923f1e13a2ee8a6",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/gemini-400-2026-10-23/README.md",
+   "bytes": 2288,
+   "sha256": "0b29a66061465cc0d99a3c5b79de00c144bb4b4fd115982231f9672cb3b8c4dd",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/gemini-priority-fixes-2026-10-30/README.md",
+   "bytes": 2467,
+   "sha256": "b160faeb61f5aba3bccd11563022db2c71f32e7086f48c7c4a5f9daf03432750",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/gemini-routing-2026-10-23/README.md",
+   "bytes": 1242,
+   "sha256": "78f9d1a1678cdf46362e430ce3a5b1b4707115bc8c735d96df4fa0c58a89d0d6",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/group-welcome-host-2026-10-31/README.md",
+   "bytes": 3366,
+   "sha256": "04a385e398bee3703154d78af50171491c377faf813b19434a352ca8086d5d28",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/i18n-2026-10-30/README.md",
+   "bytes": 3021,
+   "sha256": "aa44eac358c41a61cb054489e473bf1fe8015081e77395839425d4ac25548abe",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/instruction-ablation-2026-12-04/README.md",
+   "bytes": 9104,
+   "sha256": "4166899ca3584edfcc60cb6694e2adbe36db7cd819589b4f1451b1440a91368f",
+   "kind": "evidence-record",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/instruction-review-live-2026-12-08/README.md",
+   "bytes": 5332,
+   "sha256": "df6f7d8b22220afccc832da9fd6785dc819d7176f0807214ea7ade7e737496f9",
+   "kind": "evidence-record",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/issue-10-fixture-group-2026-10-31/README.md",
+   "bytes": 3128,
+   "sha256": "1f7834215b5094d61cba0bdf883ac84b7af8a901acfc46024c85d1aec123984c",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/lcu-replacement-audit-2026-10-25/README.md",
+   "bytes": 1585,
+   "sha256": "ce0898d78edce596e1de444cf6813006454112d7c7382cc70a547ad899c22749",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/lcu-sandbox-2026-10-25/README.md",
+   "bytes": 7268,
+   "sha256": "ad3a2942bcf06e1bb6cd2b67d0c7e6d60ba4648b41c15594b099a4fa8feb46cd",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/local-sandbox-2026-10-30/README.md",
+   "bytes": 3164,
+   "sha256": "023e8300cad8c23e57cbcde749cec6c8bc8bf485a10f3934071ba53562edd07a",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/memory-improvements-2026-11-01/README.md",
+   "bytes": 8832,
+   "sha256": "b2ca935d46326b01a7ef282fcbd637bb5e822ca903dd853ffb2a6379583330dc",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/mobile-browser-review-2026-12-08/README.md",
+   "bytes": 4224,
+   "sha256": "01c091a4a810a8f70af634e1c0d9add688142e878b1d569ef1f8f51b7f197291",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/mobile-browser-review-2026-12-08/subagent-review.md",
+   "bytes": 4005,
+   "sha256": "dec6d6b76fbb5a48ffe3496d29a84d79186285f6155807ebef7961c23307b6c2",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/mobile-fix-2026-12-08/README.md",
+   "bytes": 4155,
+   "sha256": "8509003032f49f6a1ab9eea776178500b957c215cf4c176f735137f828df8d82",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/motion-2026-10-28/README.md",
+   "bytes": 4127,
+   "sha256": "2df0585bd36e0b15f71cf80e4fc41d69adbc4bb61c52f87182e51a3f04a020bb",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/native-experience-2026-10-28/README.md",
+   "bytes": 4844,
+   "sha256": "aebcc6cce1e88febbcf63e9f43c1f275a43673a1bc7d63dbbe0b439aab02900c",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/navigation-2026-11-03/README.md",
+   "bytes": 6918,
+   "sha256": "dc6dc93df42af4ac01535b6a90847dc409a1a58adf779ce7400af99b2ab5e1f5",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/observer-2026-11-02/README.md",
+   "bytes": 7685,
+   "sha256": "1e10f0c06e0a49dfd6333ed955d512a096dd31763e38d1f3cb98f89bc0addd0d",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/observer-evidence-2026-11-02.md",
+   "bytes": 2199,
+   "sha256": "5a866765152e2ea0206283ce717dbaa0097f9df468083849fdfe98ff4081c51a",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/observer-followup-2026-11-02/README.md",
+   "bytes": 6033,
+   "sha256": "b6c91166cb2d8cb6152fe4a369e8f8d09799b403322de10832c236f9de342a51",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/observer-followup-2026-11-02/script-checks.md",
+   "bytes": 3707,
+   "sha256": "5edc8f0bc9f21abeeb650ddc66fa744c1a0c2cc90bf8a676fcf2ae499805cba7",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/output-size-fix-2026-10-28/README.md",
+   "bytes": 1313,
+   "sha256": "d0ca6fe60ebf1b757004b0318c2499fe4433471bccb4507827e119647703469a",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/premerge-review-2026-10-28/README.md",
+   "bytes": 2470,
+   "sha256": "9e777884f39948c1ef61ec8410cce7523fda95c0bdf3d221550a60ce5970e23e",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/premerge-review-2026-10-30/README.md",
+   "bytes": 3592,
+   "sha256": "cf7634e0a8cf33ae2991ba6d1b76b78f6a66b08ce1da92f50ef64e59c0c9cd26",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/provider-mascots-2026-11-07/README.md",
+   "bytes": 5662,
+   "sha256": "286b275175ad502f2afffe2b643c74b0e574695e0039dcf539f4ad136e2bbf22",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/provider-persistence-2026-10-23/README.md",
+   "bytes": 2839,
+   "sha256": "835fc8829b77ed46f09a2c3d0c4e00971f89d8a899950b80de9d392723e6d158",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/provider-review-2026-10-23/README.md",
+   "bytes": 1805,
+   "sha256": "49fcef7448d598e03f9d6de90d23d3a2b49b3e6e6e188841579cd0e27d62f199",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/provider-uiux-2026-10-23/README.md",
+   "bytes": 4491,
+   "sha256": "ea9d9e5162b826bbc408cf3720069ceefe965b42b2c330f7943ef68cb62187ec",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/providers-2026-11-07/README.md",
+   "bytes": 4748,
+   "sha256": "e77a9ac865214d0f77985eda793ab6ea0f49b70d28909a27e151e1584e6ba1e4",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/quiet-save-feedback/README.md",
+   "bytes": 1914,
+   "sha256": "cacda49b6df8a14286f08fd5859b4294a617edfa4797cee7877e4c3c0c4c6a07",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/rakazo-ux-2026-10-27/README.md",
+   "bytes": 3616,
+   "sha256": "cac565c5ad56fb3c7dfdedab8901bd8697674d3d5cc547815e10d0933514f446",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/raytone-avatars/04-grokbot-fusion-prompt.md",
+   "bytes": 3971,
+   "sha256": "7507701dc7c50ed2b437953e6adc287dd787f7755ed2c37495a2c9e0ddc9e7c0",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/raytone-avatars/05-08-variation-prompts.md",
+   "bytes": 10048,
+   "sha256": "4e6862f5270eba3c0ed5f7e2a58feeab4cbd42a1642c7bb9b3a9d886edbe3725",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/raytone-avatars/animated/README.md",
+   "bytes": 2134,
+   "sha256": "f8ae87654fe487be05a069c5f6e7b657228c45fad35714f45509a8740b766283",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/raytone-avatars/brand-studies-2026-10-12/bob-cap-prompts.md",
+   "bytes": 5061,
+   "sha256": "89f9c0f084ed0c9cfcb470ff3c5b0ec5d9f95f2130a2ea4e7c09913dd8476fe7",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/raytone-avatars/brand-studies-2026-10-12/bob-simple-mark-prompts.md",
+   "bytes": 4720,
+   "sha256": "fcb9e88f73360d952a035897e22d1be9573f47dd318d4204025a2acb0170e36c",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/raytone-avatars/brand-studies-2026-10-12/prompts.md",
+   "bytes": 8934,
+   "sha256": "160fc1531693c06da10e58ec751521d107b640c1177be04386097c4ce555c2a3",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/raytone-avatars/brand-studies-2026-10-12/trio-fine-contour-prompt.md",
+   "bytes": 3255,
+   "sha256": "aca1f606455a236dd7cd1b6e4d01f9c59e7a75a34e3d1095ed19cf577bc926db",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/raytone-avatars/prompts.md",
+   "bytes": 4059,
+   "sha256": "b98e8013bbbb8ab5dc54750d3df881e1ea6a274a2beb3926859e409735176613",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/remove-bot-attention-2026-10-30/README.md",
+   "bytes": 1032,
+   "sha256": "0ceb1bfcbbef5a774ce2670835fb91844eba8269930178b224bfd884b049aaca",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/remove-result-labels-2026-10-30/README.md",
+   "bytes": 1329,
+   "sha256": "753306e04a99c6c985b38574674a7fb2738c51dcf6db4a05f4c2acae70dc58d0",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/repo-review-2026-12-03/README.md",
+   "bytes": 9322,
+   "sha256": "4507c13bf923407db23c18c22a178d015890f5dc7b62620f11f387bd86722ae9",
+   "kind": "evidence-record",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/review-fixes-2026-10-24/README.md",
+   "bytes": 2135,
+   "sha256": "c1e82305212bea2655e58f4f1a1bfe7e085f42b8a385bce9acc9e16c87e1caca",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/review-fixes-2026-11-01/README.md",
+   "bytes": 13471,
+   "sha256": "6c913398a29d4f47f97d39cc3fcd95047b2bf576cc361c84ca59a077c5f52fe5",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/review-fixes-2026-11-01/batch5-styles/README.md",
+   "bytes": 1281,
+   "sha256": "9b34911c09c40cdad37f7aeef228334493ec4da25c5c87616a2f87ca66389ecb",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/routine-integration-2026-11-01/README.md",
+   "bytes": 2704,
+   "sha256": "51a368c63d9cd8a96ed184f5e63e400539c25aaf62d8cc313b1ae7eea94bd6ba",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/routine-reliability-2026-11-01/README.md",
+   "bytes": 4862,
+   "sha256": "ed6838f0059ed37747521bd6633702b6992fe22a43189e725eccd35714595409",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/rsl-2026-10-29/README.md",
+   "bytes": 2567,
+   "sha256": "14c2048317969362136c57e5f67d646a02a4117827d18a39134f4bba50e59c70",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/rsl-review-2026-10-30/README.md",
+   "bytes": 1036,
+   "sha256": "85fbf4ebde454a05ba273021c653bd91ad1d9a10199c4d090ac1694e6aef9fbc",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/run-reliability-2026-11-02/README.md",
+   "bytes": 8678,
+   "sha256": "966fc89efef96ed3709c3a98b8f5c293ec708ac634e780fce06798ddabe66d7b",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/slimming-2026-10-31/README.md",
+   "bytes": 7859,
+   "sha256": "cad58f7d053fa3dde27bf4bfa53fe53a31ed26bb2de62aa82613165073cc54af",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/slimming-css-round2-2026-10-31/README.md",
+   "bytes": 4326,
+   "sha256": "56e9f9d78e13c997c0a77ed794a65c436d12648c6edc5dd48846a96cb1aff6bd",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/slimming-group-display-2026-10-31/README.md",
+   "bytes": 4086,
+   "sha256": "c9434250bc0ef1c439de930a045ed370512d3d55c3be5b3df2d10bd1f9b30289",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/slimming-group-view-2026-10-31/README.md",
+   "bytes": 3632,
+   "sha256": "e42d7230a828c0635cb3f002d8d4154ea81b0150b33f3898d64d45aa44cc43a1",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/slimming-low-risk-2026-10-31/README.md",
+   "bytes": 4240,
+   "sha256": "9a3d743e2795a46b3320883e27da664eaa0d0f9576db22a029ea95c4b2dab654",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/slimming-pure-modules-2026-10-31/README.md",
+   "bytes": 6270,
+   "sha256": "fef84e5f06c16b676b756d14d6cb4b21121b3f7af68ce8e1b5268ec02a284ad8",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/slimming-round2-2026-10-31/README.md",
+   "bytes": 2634,
+   "sha256": "de2aefab1559086f1e939f463b9931d1e3526319392ae8c34307705f9cf855c6",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/slimming-shell-pure-2026-10-31/README.md",
+   "bytes": 5329,
+   "sha256": "22c397904a7e10a6e9ae07819a05434581edcaf59f9dff4837c674a649682606",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/sunglasses-full-lens-2026-11-03/README.md",
+   "bytes": 1343,
+   "sha256": "2e4af1cae3253d58812cf6d17ef9d9a242ed334669c7281904d784a034b882ca",
+   "kind": "evidence-record",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/sunglasses-single-lens-2026-11-03/README.md",
+   "bytes": 2389,
+   "sha256": "efb10705ab33f197d96ddf6b3074aad63f6a4584e10dd895e3f8932f4862841c",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/task-flow-2026-10-29/README.md",
+   "bytes": 4776,
+   "sha256": "76468ed9a7753a86c33293b6d54b66bccd5f72f192516ebd6dd473d9aed5e2b2",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/theme-consolidation/README.md",
+   "bytes": 1090,
+   "sha256": "a662108b6c0d5ba434e6b9e6c04095ce85395f49e6462e230680a83508c3f65b",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/ui-entry-polish/README.md",
+   "bytes": 1358,
+   "sha256": "4a517cedc74c1683e754613a6dc30b3ecb538af773e131cc32904fdaaa170da0",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/ui-principles-2026-10-23/README.md",
+   "bytes": 2929,
+   "sha256": "e686c826b3ada47a5299a21d44cec50aff2f8cb7218f488a48caed92055565b2",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/ui-principles-review-2026-10-23.md",
+   "bytes": 9881,
+   "sha256": "baf482c68564f3f9600f6d9933075ed5ff070e50ade806a7829945903167aeea",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/ui-ux-2026-10-22/README.md",
+   "bytes": 2586,
+   "sha256": "526fb96abafaf9711279b27e6220fcb9c7856de194dbf8500aa3ce13bd995c53",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/ui-ux-review-2026-10-22.md",
+   "bytes": 7787,
+   "sha256": "8b51c74ff26b65c1cef8bb9870d4ba279c524e0be39e846b238ce3a517bc1e3d",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/unslop-fixes-2026-11-01/README.md",
+   "bytes": 4624,
+   "sha256": "cb825aeb9959dea1302f2861562c0ced0a75c101a307f79b75b1694519e8c7f5",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/unslop-integration-2026-11-01/README.md",
+   "bytes": 3918,
+   "sha256": "4335a39d7c3c76b79be3f1151f4b2227061c51da10473d3e7533faf53a14c4f7",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/vault-2026-10-25/README.md",
+   "bytes": 4681,
+   "sha256": "a59742845fb04afd9686614fa5364c6ffb64f045f322ba17c942614968f92df1",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/vault-secure-input-2026-10-25/README.md",
+   "bytes": 4380,
+   "sha256": "5ad61ec6fe754c3389b056b0999e674745a67e6094048ed2b504f101f1983595",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/vps-computer-use-2026-12-08/README.md",
+   "bytes": 5001,
+   "sha256": "b9d26d35e3cec13631463df46da5156b46612c3b37810a3c398229a5610abb5c",
+   "kind": "evidence-record",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "output/vps-computer-use-2026-12-08/deployed-task-skills-readme.md",
+   "bytes": 5649,
+   "sha256": "634cce19b46970728df6ebf7218553fddaa6c8af49bcfe1fd4305c2f804b4769",
+   "kind": "evidence-record",
+   "tracked": false,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  },
+  {
+   "path": "public/brand/browser/README.md",
+   "bytes": 591,
+   "sha256": "b8950f5dc3a4b9e8f0a975bcb74a1f3cfae237c8e8675880a5720d565fc0c9d2",
+   "kind": "legal-attribution",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "constant: required attribution"
+  },
+  {
+   "path": "public/brand/harness/README.md",
+   "bytes": 2043,
+   "sha256": "8167bc828e8f3b147619b8ce28b9782c9f8028fcce80f03b33557bd3efea83c7",
+   "kind": "legal-attribution",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": true,
+   "verdict": "constant: required attribution"
+  },
+  {
+   "path": "public/brand/im/README.md",
+   "bytes": 649,
+   "sha256": "4428102a3cf2a79af3a2cb9f850835f10bb4dd777d1cbaadf6f79df42516496a",
+   "kind": "legal-attribution",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "constant: required attribution"
+  },
+  {
+   "path": "public/brand/providers/README.md",
+   "bytes": 2179,
+   "sha256": "d3fb2cc56bcc085f3eb4d2137ff6209feb96963f61625c87514dbda3e334da49",
+   "kind": "legal-attribution",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "constant: required attribution"
+  },
+  {
+   "path": "tmp/avatar-eye-study/README.md",
+   "bytes": 2908,
+   "sha256": "1021d81de083f137039ea8c056bdad7ec253fe6367d31a9a1a998bbf825838a0",
+   "kind": "evidence-record",
+   "tracked": true,
+   "userModified": false,
+   "codeReferenced": false,
+   "verdict": "historical record of a past run; not a prospective rule"
+  }
+ ],
+ "agentConfigDirsNonEmpty": {
+  ".cursor": false,
+  ".claude": false,
+  ".codex": false,
+  ".agents": false,
+  ".github/instructions": false
+ },
+ "hostGlobalOutOfScope": [
+  {
+   "path": "/Users/rickyhuo/.codex/AGENTS.md",
+   "bytes": 1726
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/comic-page-maker/SKILL.md",
+   "bytes": 6363
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/design-taste-frontend/SKILL.md",
+   "bytes": 87253
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/finishing-a-development-branch/SKILL.md",
+   "bytes": 384
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/native-feel-cross-platform-desktop/SKILL.md",
+   "bytes": 6162
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/requesting-code-review/SKILL.md",
+   "bytes": 366
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/tauri-ui-visual-check/SKILL.md",
+   "bytes": 2303
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/verification-before-completion/SKILL.md",
+   "bytes": 381
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/writing-plans/SKILL.md",
+   "bytes": 350
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/.system/imagegen/SKILL.md",
+   "bytes": 19201
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/.system/openai-docs/SKILL.md",
+   "bytes": 5437
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/.system/review-agent/SKILL.md",
+   "bytes": 2661
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/.system/skill-creator/SKILL.md",
+   "bytes": 15311
+  },
+  {
+   "path": "/Users/rickyhuo/.codex/skills/.system/skill-installer/SKILL.md",
+   "bytes": 3367
+  }
+ ]
+}

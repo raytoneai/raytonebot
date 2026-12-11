@@ -1,0 +1,47 @@
+{
+  "note": "Atomic claims from every file that directly instructs an agent or a Bot. Classes: restates (delete), enforceable (convert, then delete), judgment (keep only if concise). 'owner' names the code/test that holds the fact or check after this pass.",
+  "claims": [
+    {"file": "AGENTS.md", "claim": "Keep scope and model choices tied to the user's request", "class": "judgment", "owner": null},
+    {"file": "AGENTS.md", "claim": "Extend the UI surface that already owns a feature", "class": "judgment", "owner": null},
+    {"file": "AGENTS.md", "claim": "For a missing agent state, investigate event translation (piAdapter) before adding a surface", "class": "judgment", "owner": "src/harness/adapters/piAdapter.ts (location only)"},
+    {"file": "AGENTS.md", "claim": "Preserve unrelated user work", "class": "judgment", "owner": null},
+    {"file": "AGENTS.md", "claim": "Deployment targets and irreversible data changes are user decisions", "class": "judgment", "owner": null},
+    {"file": "AGENTS.md", "claim": "Keep real credentials out of source", "class": "enforceable", "owner": "scripts/repo-contracts.mjs checkSecrets (known key formats in tracked text)"},
+    {"file": "AGENTS.md", "claim": "Keep credentials out of artifacts and agent-visible inputs", "class": "judgment", "owner": "partly src/pi/imChannels/redactCredentials.ts; arbitrary secrets are not mechanically recognizable"},
+    {"file": "AGENTS.md", "claim": "Report what evidence proves; local, fixture and deployed behavior are different claims", "class": "judgment", "owner": null},
+
+    {"file": ".impeccable.md", "claim": "Single-user assistant; user gives tasks in chat", "class": "restates", "owner": "README.md"},
+    {"file": ".impeccable.md", "claim": "Brand: restrained, clear, friendly; keep existing avatars and theme system", "class": "judgment", "owner": null},
+    {"file": ".impeccable.md", "claim": "Grokbot-style layout: centered title capsule, bot left/user right, readable width", "class": "restates", "owner": "src/styles/app.css, src/components/agent-preview/ChatFrame.tsx"},
+    {"file": ".impeccable.md", "claim": "Use consistent color/size/spacing tokens; avoid explanatory copy", "class": "judgment", "owner": "src/theme/themeTokens.ts"},
+    {"file": ".impeccable.md", "claim": "Long replies keep reading width; tool cards align with reply; narrow screens keep left/right split", "class": "restates", "owner": "src/runtime/mobileNavigation.browser.test.ts, CSS"},
+    {"file": ".impeccable.md", "claim": "Extend existing components; avatar/title/message/output keep their roles", "class": "judgment", "owner": "duplicate of AGENTS.md surface-ownership bullet"},
+    {"file": ".impeccable.md", "claim": "Avatar details: yellow face, navy capsule eyes, 3D material, no flag, sunglasses logo lens", "class": "restates", "owner": "src/avatars/*, public/ avatar assets"},
+    {"file": ".impeccable.md", "claim": "Reuse existing theme and typography tokens", "class": "judgment", "owner": "src/theme/themeTokens.ts"},
+    {"file": ".impeccable.md", "claim": "Clean surfaces; effects only for hierarchy/state/focus/content", "class": "judgment", "owner": null},
+    {"file": ".impeccable.md", "claim": "Generic icons reuse Lucide; brand marks and avatars use existing assets", "class": "enforceable", "owner": "scripts/repo-contracts.mjs checkIconImports"},
+    {"file": ".impeccable.md", "claim": "Touch message actions keep at least 44px hit area", "class": "enforceable", "owner": "src/runtime/mobileNavigation.browser.test.ts (existing controls only)"},
+    {"file": ".impeccable.md", "claim": "Narrow settings use SettingsDialog category selector with all categories", "class": "restates", "owner": "src/components/settings/SettingsDialog.tsx, settings.css .settings-mobile-nav"},
+    {"file": ".impeccable.md", "claim": "HTML artifacts use Output panel and artifactThemeCss() variables", "class": "restates", "owner": "src/components/agent-preview/outputframe/artifactTheme.ts"},
+    {"file": ".impeccable.md", "claim": "Streaming order: style, static HTML/SVG, script; scripts do not run before save", "class": "restates", "owner": "src/pi/rolePrompt.ts (product prompt), htmlPreview.ts"},
+    {"file": ".impeccable.md", "claim": "SVG nodes use .c-* classes; text uses .t/.ts/.th; contrast >= 4.5:1; author colors win", "class": "enforceable", "owner": "src/runtime/artifactTheme.browser.test.ts (already enforced)"},
+    {"file": ".impeccable.md", "claim": "Color meaning also needs a label or legend", "class": "judgment", "owner": null},
+    {"file": ".impeccable.md", "claim": "Helper widgets avoid repeating chat explanations; standalone reports keep titles/units/sources", "class": "judgment", "owner": null},
+    {"file": ".impeccable.md", "claim": "Check computed styles and screenshots in light/dark, desktop/touch; copy changes in zh/en/ja", "class": "judgment", "owner": "locale completeness is typed in src/i18n/copy/*"},
+    {"file": ".impeccable.md", "claim": "Distinguish visible style, old preview selectors and overridden rules; grep hits are not defects", "class": "judgment", "owner": null},
+
+    {"file": "docs/task-skills/README.md", "claim": "Templates are Settings name/description/instructions text, not auto-installed", "class": "restates", "owner": "src/pi/botSkills.ts"},
+    {"file": "docs/task-skills/README.md", "claim": "Field limits name<=80, description<=300, instructions<=16000", "class": "enforceable", "owner": "src/pi/taskSkillTemplates.test.ts against botSkills limits"},
+    {"file": "docs/task-skills/README.md", "claim": "Install history on local Raer, backups and manual comparison results", "class": "judgment", "owner": "historical evidence, not a rule"},
+    {"file": "docs/task-skills/README.md", "claim": "Manual install steps in Settings", "class": "judgment", "owner": "human instructions"},
+    {"file": "docs/task-skills/*.md", "claim": "Each template has name, description and instructions sections", "class": "enforceable", "owner": "src/pi/taskSkillTemplates.test.ts"},
+    {"file": "docs/task-skills/*.md", "claim": "Call publish_artifact({path, preserveVersion: true}) once", "class": "enforceable", "owner": "src/pi/taskSkillTemplates.test.ts checks the named tool exists in host tool specs"},
+    {"file": "docs/task-skills/memory-audit.md", "claim": "Use recall_memories pagination until hasMore=false; remember replaceId/expectedText", "class": "enforceable", "owner": "src/pi/taskSkillTemplates.test.ts checks named parameters exist"},
+    {"file": "docs/task-skills/*.md", "claim": "Evidence selection, honest partial reporting, concurrency caution, stop on refusal", "class": "judgment", "owner": "Bot-runtime guidance; value not measurable by coding-agent trials"},
+
+    {"file": "README.md", "claim": "Command table (build/test/check:local/cloud-preview --check)", "class": "enforceable", "owner": "scripts/repo-contracts.mjs checkDocReferences (npm scripts and relative links must exist)"},
+    {"file": "README.md", "claim": "Directory ownership table", "class": "restates", "owner": "source tree; kept for humans"},
+    {"file": "README.md", "claim": "runtime.transport stays replay", "class": "enforceable", "owner": "scripts/repo-contracts.mjs (already enforced)"},
+    {"file": "docs/product/README.md", "claim": "Reading guide per task; history docs describe their date", "class": "judgment", "owner": "runtime-referenced by AboutSection.tsx"}
+  ]
+}
