@@ -92,11 +92,11 @@ function RoutineRow({ t, routine, state, open, onToggleOpen, onOpenConversation,
   const now = Date.now();
   const waiting = last && isWaiting(last);
   const longWait = (run: RoutineRun) => isWaiting(run) && run.waitingDetails?.since !== undefined && now - run.waitingDetails.since >= 30 * 60_000;
-  const skipped = routine.lastSkipped && routine.lastSkipped.at > (last?.at ?? 0) ? routine.lastSkipped : undefined;
+  const running = last?.status === "running";
+  const skipped = !running && routine.lastSkipped && routine.lastSkipped.at > (last?.at ?? 0) ? routine.lastSkipped : undefined;
   const tone = !last ? "muted" : { running: "warn", success: "ok", error: "error", cancelled: "muted", interrupted: "warn" }[last.status];
   const when = last ? new Date(last.at).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : undefined;
   const date = (at: number) => new Date(at).toLocaleString(locale, { timeZone: routine.timezone, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  const running = last?.status === "running";
   const history = routine.history ?? (last ? [last] : []);
   // A pre-start failure is recorded in routine history without creating a conversation. Keep the
   // existing conversation action usable when any earlier accepted run has a real message anchor.
@@ -144,6 +144,7 @@ function RoutineRow({ t, routine, state, open, onToggleOpen, onOpenConversation,
       {last ? <p className="settings-note routine-run-summary" data-waiting={waiting || undefined}>
         {waiting ? `${waitingSummary(last, locale, now)}${longWait(last) ? ` · ${c.openConversation}` : ""}` : reportLabel(last, locale)}
         {!waiting && last.report ? ` · ${last.report.summary.slice(0, 180)}${last.report.summary.length > 180 ? "…" : ""}` : null}
+        {!routine.enabled && running ? ` · ${featureText(locale, "Schedule paused. Open the conversation to continue or stop this run.")}` : null}
       </p> : null}
       {open ? (
         <div className="settings-provider-editor">

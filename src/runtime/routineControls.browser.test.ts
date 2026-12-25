@@ -60,7 +60,7 @@ test("routine controls preserve navigation and distinguish waiting, model report
                 failed: { lastRun: baseRun, history: [baseRun] },
                 recovered: { lastRun: baseRun, history: [baseRun, oldSuccess] },
                 running: { lastRun: { ...oldSuccess, occurrenceId: 'running-now', status: 'running', at: 1_700_000_100_000 }, history: [{ ...oldSuccess, occurrenceId: 'running-now', status: 'running', at: 1_700_000_100_000 }] },
-                finished: { lastRun: oldSuccess, history: [oldSuccess] },
+                finished: { enabled: false, lastRun: oldSuccess, history: [oldSuccess] },
               };
 
               function Probe() {
@@ -151,9 +151,11 @@ test("routine controls preserve navigation and distinguish waiting, model report
         assert.equal(await page.locator(".routine-waiting-details").getByText(featureText(locale, "Waiting 30 minutes or more. Open the conversation to continue."), { exact: true }).count(), 1);
         await fit(); await screenshot("waiting");
         await page.evaluate(() => {
-          const fixture = (window as unknown as { __routineFixture: { lastRun: Record<string, unknown>; history: unknown[] } }).__routineFixture;
+          const fixture = (window as unknown as { __routineFixture: { enabled: boolean; lastRun: Record<string, unknown> & { at: number }; history: unknown[]; lastSkipped?: unknown } }).__routineFixture;
           fixture.lastRun = { ...fixture.lastRun, waiting: false, waitingDetails: undefined };
           fixture.history = [fixture.lastRun];
+          fixture.enabled = false;
+          fixture.lastSkipped = { at: fixture.lastRun.at + 60_000, detectedAt: Date.now(), reason: "busy" };
         });
         // The production hook's existing three-second poll must remove stale waiting state.
         await page.waitForFunction(() => !document.querySelector(".routine-run-summary[data-waiting]"), undefined, { timeout: 6000 });
@@ -161,6 +163,14 @@ test("routine controls preserve navigation and distinguish waiting, model report
         assert.equal(await page.locator(".routine-row-header .settings-key-pill").innerText(), c.status.running);
         assert.ok((await summary.innerText()).includes(featureText(locale, "No model report")));
         await screenshot("released");
+        const paused = featureText(locale, "Schedule paused. Open the conversation to continue or stop this run.");
+        assert.equal(await page.locator('.routine-row-header [role="switch"]').getAttribute("aria-checked"), "false");
+        assert.ok((await summary.innerText()).includes(paused));
+        assert.equal(await page.getByRole("button", { name: c.runNow, exact: true }).isDisabled(), true);
+        assert.equal(await page.getByRole("button", { name: c.openConversation, exact: true }).isEnabled(), true);
+        await page.getByRole("button", { name: "Morning report", exact: true }).click();
+        assert.ok((await summary.innerText()).includes(paused), "the active run is visible even with details collapsed");
+        await fit();
         await page.goto(`${baseUrl}routine-controls-test?scenario=unknown&locale=${locale}`, { waitUntil: "domcontentloaded" });
         await page.getByRole("button", { name: "Morning report", exact: true }).click();
         assert.ok((await page.locator(".routine-run-summary").innerText()).includes(featureText(locale, "Wait time unknown")));
@@ -187,6 +197,7 @@ test("routine controls preserve navigation and distinguish waiting, model report
         assert.ok((await page.locator(".routine-run-summary").innerText()).includes(featureText(locale, "No model report")));
         assert.ok((await page.locator(".routine-history").innerText()).includes(featureText(locale, "No model report")));
         assert.equal(await page.locator(".routine-row-header .settings-key-pill").innerText(), c.status.success);
+        assert.ok(!(await summary.innerText()).includes(paused), "paused schedule with a finished run must not say it is still active");
         await fit(); await screenshot("unreported");
       } finally { await page.close(); }
     }
