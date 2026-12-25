@@ -504,6 +504,10 @@ export const featureCopy = {
     "zh": "已停用，不会按时运行。",
     "ja": "無効です。定期実行は停止しています。"
   },
+  "Schedule paused. Open the conversation to continue or stop this run.": {
+    "zh": "计划已暂停。本次仍在运行，打开对话可继续或停止。",
+    "ja": "スケジュールは一時停止中です。今回の実行を続けるか停止するには会話を開いてください。"
+  },
   "Last run": {
     "zh": "最近运行",
     "ja": "前回の実行"
