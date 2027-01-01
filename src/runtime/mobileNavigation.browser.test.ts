@@ -191,6 +191,22 @@ test("mobile navigation keeps selection, editing and keyboard-visible controls s
         await page.locator('.session-rename-input').press('Escape');
       } finally { await page.close(); }
     });
+    await t.test("a saved chat stays referenceable after opening its history", async () => {
+      const page = await open();
+      try {
+        await page.locator('.preview-rail-float[data-side="right"]').tap();
+        await page.getByRole('button', { name: 'Sessions', exact: true }).tap();
+        const loaded = page.waitForResponse(response => response.url().endsWith('/conversations/mobile_history'));
+        await page.locator('[data-session-id="mobile_history"]').tap();
+        await loaded;
+        await page.locator('.preview-frame[data-conversation-id="mobile_history"]').waitFor();
+        await page.getByRole('button', { name: 'New chat', exact: true }).tap();
+        await page.getByRole('button', { name: 'Attach files', exact: true }).tap();
+        await page.getByRole('menuitem', { name: 'Reference chat' }).tap();
+        await page.getByRole('menuitem', { name: history.title, exact: true }).tap();
+        await page.locator('.context-chip').getByText(history.title, { exact: true }).waitFor();
+      } finally { await page.close(); }
+    });
     await t.test("desktop rail stays 72px, including just above the mobile breakpoint", async () => {
       const page = await open(false, 1280);
       try {

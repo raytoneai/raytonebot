@@ -1738,7 +1738,10 @@ export function AgentApp() {
     taskRecovery: recovery,
     artifactCatalog: streamId ? undefined : { conversationId: activePiConversationId, conversationTitle: activePiConversation.title,
       timestamps: artifactTimes, openSource: entry => openStoredConversation(entry.conversationId, { artifactId: entry.artifactId }) },
-    chatReferences: streamId || activeObserver ? undefined : piConversations.filter(c => !isObserverConversation(c) && c.id !== activePiConversationId && c.stored && !c.id.includes(".m.")).map(c => ({ id: c.id, title: conversationTitle(c) })),
+    chatReferences: streamId || activeObserver ? undefined : piConversations
+      .filter(c => c.id !== activePiConversationId && !isObserverEntry(c) && !c.id.includes(".m."))
+      .filter(c => c.stored || c.events.some(event => event.type === "run.finished"))
+      .map(c => ({ id: c.id, title: conversationTitle(c) })),
     providerSelection: { onChange: (id, model) => void selectProvider(id, model), error: providerSelectionError ?? modelUnavailable,
       selected: { providerId: activeModel.providerId, model: activeModel.model } },
     bots: streamId ? undefined : knownBots,
