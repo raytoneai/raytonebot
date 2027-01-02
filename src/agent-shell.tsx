@@ -1000,7 +1000,8 @@ export function AgentApp() {
         setFollowProblems((current) => ({ ...current, [conversation.id]: undefined }));
         setHistoryProblems((current) => ({ ...current, [conversation.id]: stored.incomplete ? "incomplete" : undefined }));
         storedRunIds.current.set(conversation.id, new Set(stored.events.flatMap((event) => event.runId ? [event.runId] : [])));
-        const loaded = { ...conversation, title: stored.title, events: stored.events, stored: false, activeRunId: stored.activeRunId, ...groupFields(stored) };
+        const loaded = { ...conversation, title: stored.title, events: stored.events, stored: false,
+          hasSavedHistory: stored.events.length > 0, activeRunId: stored.activeRunId, ...groupFields(stored) };
         composer.accepted(loaded, storedRunIds.current.get(conversation.id)!);
         setPiConversations((current) => current.map((entry) => (
           entry.id === loaded.id && entry.events.length === 0 ? loaded : entry
@@ -1425,8 +1426,9 @@ export function AgentApp() {
     void getStoredConversationSummary(id).then((summary) => {
       if (isObserverId(id) && !isObserverAuthorizedNow()) return;
       const { title, titleSource } = summary;
-      setPiConversations((current) => current.map((entry) => entry.id === id && (entry.title !== title || summary.group)
-        ? { ...entry, title, ...groupFields(summary) } : entry));
+      const hasSavedHistory = summary.eventCount > 0;
+      setPiConversations((current) => current.map((entry) => entry.id === id && (entry.title !== title || summary.group || entry.hasSavedHistory !== hasSavedHistory)
+        ? { ...entry, title, hasSavedHistory, ...groupFields(summary) } : entry));
       if (titleSource !== "summary" && retry) setTimeout(() => refreshConversationTitle(id, false), 4_000);
     }).catch(() => undefined);
   }
@@ -1738,7 +1740,10 @@ export function AgentApp() {
     taskRecovery: recovery,
     artifactCatalog: streamId ? undefined : { conversationId: activePiConversationId, conversationTitle: activePiConversation.title,
       timestamps: artifactTimes, openSource: entry => openStoredConversation(entry.conversationId, { artifactId: entry.artifactId }) },
-    chatReferences: streamId || activeObserver ? undefined : piConversations.filter(c => !isObserverConversation(c) && c.id !== activePiConversationId && c.stored && !c.id.includes(".m.")).map(c => ({ id: c.id, title: conversationTitle(c) })),
+    chatReferences: streamId || activeObserver ? undefined : piConversations
+      .filter(c => c.id !== activePiConversationId && !isObserverEntry(c) && !c.id.includes(".m."))
+      .filter(c => c.stored || c.hasSavedHistory)
+      .map(c => ({ id: c.id, title: conversationTitle(c) })),
     providerSelection: { onChange: (id, model) => void selectProvider(id, model), error: providerSelectionError ?? modelUnavailable,
       selected: { providerId: activeModel.providerId, model: activeModel.model } },
     bots: streamId ? undefined : knownBots,

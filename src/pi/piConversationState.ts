@@ -15,6 +15,7 @@ export type EphemeralPiConversation = {
   agentPreset?: string;
   /** Known from the server's store but its events are not loaded yet. */
   stored?: boolean;
+  hasSavedHistory?: boolean;
   /** Host-reported active run; never an instruction to start or replay it. */
   activeRunId?: string;
   /** Group chat: a group's members and the last thing said in it. */
