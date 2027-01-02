@@ -7,6 +7,7 @@ import react from "@vitejs/plugin-react";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
 import { findHeadlessShell } from "../pi/browser/browserService.ts";
+import { piErrorTurnEvents } from "../pi/piErrorTurn.ts";
 import { DEFAULT_BOTS } from "./botAppearance.ts";
 
 test("mobile navigation keeps selection, editing and keyboard-visible controls separate", {
@@ -17,6 +18,8 @@ test("mobile navigation keeps selection, editing and keyboard-visible controls s
     { id: "planner", presetId: "planner", name: "Tony", appearance: DEFAULT_BOTS.man }];
   const events = [{ id: "done", runId: "mobile-run", seq: 1, ts: 1, type: "run.finished", payload: { status: "success" } }];
   const history = { id: "mobile_history", botId: "assistant", agentPreset: "assistant", title: "Mobile history", titleSource: "user", createdAt: Date.now(), updatedAt: Date.now(), eventCount: events.length, running: false };
+  const failed = piErrorTurnEvents({ runId: "older-run", prompt: "Check status", message: "Model unavailable" });
+  const older = { ...history, id: "older_history", title: "Older history", eventCount: failed.length, updatedAt: history.updatedAt - 1000 };
   const state = { available: true, cwd: "/tmp/mobile-test", running: false, tools: [], models: [], harnesses: [], provider: "deepseek", model: "deepseek-chat" };
   const server = await createServer({ configFile: false, cacheDir,
     server: { host: "127.0.0.1", port: 0, hmr: false, ws: false },
@@ -31,8 +34,9 @@ test("mobile navigation keeps selection, editing and keyboard-visible controls s
         res.end(await vite.transformIndexHtml("/mobile-navigation-test", `<meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module">
           import {createElement as h} from 'react'; import {createRoot} from 'react-dom/client';
           import {AgentApp} from '/src/agent-shell.tsx'; import {LocaleProvider} from '/src/i18n/LocaleContext.tsx';
+          import {IconSetProvider} from '/src/agentmatrix/IconSetContext.tsx';
           import '/src/styles/app.css';
-          createRoot(document.getElementById('root')).render(h(LocaleProvider,{initialLocale:'en'},h(AgentApp)));
+          createRoot(document.getElementById('root')).render(h(IconSetProvider,null,h(LocaleProvider,{initialLocale:'en'},h(AgentApp))));
         </script>`));
       });
       vite.middlewares.use((req, res, next) => {
@@ -42,8 +46,9 @@ test("mobile navigation keeps selection, editing and keyboard-visible controls s
           "/auth/session": { authenticated: true, csrfToken: "mobile-test", developerScope: false, expiresAt: Date.now() + 3600_000 },
           "/state": state, "/config": state, "/session/new": state,
           "/bots": { revision: 1, profiles }, "/providers": { revision: 1 },
-          "/conversations": { conversations: [history, { ...history, id: 'older_history', title: 'Older history', updatedAt: history.updatedAt - 1000 }], unreadable: [] },
+          "/conversations": { conversations: [history, older], unreadable: [] },
           "/conversations/mobile_history": { ...history, events },
+          "/conversations/older_history": { ...older, events: failed },
           "/browser/state": { available: false }, "/channels": { channels: [] }, "/routines": { routines: [] },
           "/mcp": { servers: [] }, "/skills": { revision: 1, skills: [] }, "/memories": { enabled: false, memories: [] }, "/usage": { entries: [] },
         };
@@ -191,22 +196,25 @@ test("mobile navigation keeps selection, editing and keyboard-visible controls s
         await page.locator('.session-rename-input').press('Escape');
       } finally { await page.close(); }
     });
-    await t.test("a saved chat stays referenceable after opening its history", async () => {
-      const page = await open();
-      try {
-        await page.locator('.preview-rail-float[data-side="right"]').tap();
-        await page.getByRole('button', { name: 'Sessions', exact: true }).tap();
-        const loaded = page.waitForResponse(response => response.url().endsWith('/conversations/mobile_history'));
-        await page.locator('[data-session-id="mobile_history"]').tap();
-        await loaded;
-        await page.locator('.preview-frame[data-conversation-id="mobile_history"]').waitFor();
-        await page.getByRole('button', { name: 'New chat', exact: true }).tap();
-        await page.getByRole('button', { name: 'Attach files', exact: true }).tap();
-        await page.getByRole('menuitem', { name: 'Reference chat' }).tap();
-        await page.getByRole('menuitem', { name: history.title, exact: true }).tap();
-        await page.locator('.context-chip').getByText(history.title, { exact: true }).waitFor();
-      } finally { await page.close(); }
-    });
+    for (const source of [history, older]) {
+      await t.test(`opening ${source.title} keeps it available for reference`, async () => {
+        const page = await open();
+        try {
+          await page.locator('.preview-rail-float[data-side="right"]').tap();
+          await page.getByRole('button', { name: 'Sessions', exact: true }).tap();
+          const loaded = page.waitForResponse(response => response.url().endsWith(`/conversations/${source.id}`));
+          await page.locator(`[data-session-id="${source.id}"]`).tap();
+          await loaded;
+          await page.locator(`.preview-frame[data-conversation-id="${source.id}"]`).waitFor();
+          if (source === older) await page.getByText("Check status", { exact: true }).waitFor();
+          await page.getByRole('button', { name: 'New chat', exact: true }).tap();
+          await page.getByRole('button', { name: 'Attach files', exact: true }).tap();
+          await page.getByRole('menuitem', { name: 'Reference chat' }).tap();
+          await page.getByRole('menuitem', { name: source.title, exact: true }).tap();
+          await page.locator('.context-chip').getByText(source.title, { exact: true }).waitFor();
+        } finally { await page.close(); }
+      });
+    }
     await t.test("desktop rail stays 72px, including just above the mobile breakpoint", async () => {
       const page = await open(false, 1280);
       try {
